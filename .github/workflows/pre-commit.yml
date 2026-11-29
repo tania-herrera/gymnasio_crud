@@ -20,7 +20,7 @@ jobs:
     - name: Configurar Python 3.13
       run: uv python install 3.13
     - name: Instalar dependencias
-      run: uv sync --frozen
+      run: uv sync --frozen --project gym
     # Los hooks locales (django-check) necesitan SECRET_KEY.
     # Se usa el secreto del repositorio; si no existe, se genera uno temporal
     # solo para la comprobación (nunca se persiste ni se expone).

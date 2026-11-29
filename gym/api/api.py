@@ -17,10 +17,10 @@ api = NinjaAPI(
     )
 )
 
-@api.get("/hello")
+@api.get("/hello", tags=["Hello"])
 def hello(request):
     return {"message": "Hello, World!"}
 
-@api.get("/hello/{name}")
+@api.get("/hello/{name}", tags=["Hello"])
 def hello_name(request, name: str):
     return {"message": f"Hello, {name}!"}

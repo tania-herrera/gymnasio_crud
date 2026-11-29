@@ -1,9 +1,20 @@
+"""Gym REST API base configurations."""
+
+import os
+
+from dotenv import load_dotenv
 from ninja import NinjaAPI
 
+load_dotenv()
+
+
 api = NinjaAPI(
-    title="Gym API Rest",
-    version="1.0.0",
-    description="A REST API built for to managment Gym"
+    title = os.getenv("PROJECT_NAME", "Gym REST API"),
+    version = os.getenv("PROJECT_VERSION", "0.0.1"),
+    description = os.getenv(
+        "PROJECT_SUMMARY",
+        "An REST API for to managment Gym.",
+    )
 )
 
 @api.get("/hello")

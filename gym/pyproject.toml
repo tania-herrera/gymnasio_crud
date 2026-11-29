@@ -9,3 +9,8 @@ dependencies = [
     "django-ninja==1.8.0",
     "python-dotenv==1.2.4",
 ]
+
+[dependency-groups]
+dev = [
+    "django-debug-toolbar>=8.0.0",
+]

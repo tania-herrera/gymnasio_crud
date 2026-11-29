@@ -15,6 +15,9 @@ __pycache__
 # System data
 logs/*.log
 
+# Sqlite3
+*.sqlite3
+
 # Django collected static files
 staticfiles/
 

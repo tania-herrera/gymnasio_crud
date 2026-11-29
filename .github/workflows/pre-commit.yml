@@ -28,7 +28,8 @@ jobs:
       run: |
         SECRET="${{ secrets.SECRET_KEY }}"
         if [ -z "$SECRET" ]; then
-          SECRET=$(uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
+          # SECRET=$(uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())")
+          SECRET=$(uv run python -c "import secrets, string; chars = string.ascii_letters + string.digits + '!@#%^&*(-_=+)'; print('SECRET_KEY=' + ''.join(secrets.choice(chars) for _ in range(50)))"
         fi
         echo "SECRET_KEY=$SECRET" > .env
         echo "DEBUG=True" >> .env

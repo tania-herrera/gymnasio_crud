@@ -27,3 +27,13 @@ repos:
         language: system
         pass_filenames: false
         types: [python]
+
+  # --- Tests rápidos (sin los de API, que necesitan BD) ---
+  - repo: local
+    hooks:
+      - id: pytest-fast
+        name: pytest (core + config)
+        entry: uv run --project gym pytest gym/tests/test_config.py -q
+        language: system
+        pass_filenames: false
+        types: [python]

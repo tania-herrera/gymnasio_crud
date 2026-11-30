@@ -19,7 +19,11 @@ from dotenv import load_dotenv
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-load_dotenv(BASE_DIR.parent / ".env")
+try:
+    load_dotenv(str(BASE_DIR) + os.sep + ".env")
+    print("The .env file loaded")
+except FileNotFoundError:
+    print("The .env file not found")
 
 if os.getenv("DB_HOST"):
     import pymysql
@@ -105,7 +109,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": str(BASE_DIR) + os.sep + "db.sqlite3",
         }
     }
 

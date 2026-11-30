@@ -2,12 +2,9 @@
 
 import os
 
-from dotenv import load_dotenv
 from ninja import NinjaAPI
 
 from .auth import JWTAuth, router as auth_router
-
-load_dotenv()
 
 api = NinjaAPI(
     auth=JWTAuth(),

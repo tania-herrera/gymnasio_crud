@@ -33,7 +33,7 @@ repos:
     hooks:
       - id: pytest-fast
         name: pytest (core + config)
-        entry: uv run --project gym pytest gym/tests/test_config.py -q
+        entry: uv run --project gym pytest -q
         language: system
         pass_filenames: false
         types: [python]

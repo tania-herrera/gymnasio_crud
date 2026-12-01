@@ -23,3 +23,7 @@ staticfiles/
 
 # Environment secrets
 .env
+
+# Python virtual environments
+.venv/
+venv/

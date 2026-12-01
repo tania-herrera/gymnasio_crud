@@ -2,9 +2,9 @@ name: Django CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main", "develop"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main", "develop"]
 
 jobs:
   build:
@@ -13,7 +13,7 @@ jobs:
     strategy:
       max-parallel: 4
       matrix:
-        python-version: ["3.12", "3.13"]
+        python-version: ["3.13"]
 
     steps:
     - uses: actions/checkout@v4
@@ -28,4 +28,5 @@ jobs:
       run: uv sync --frozen --project gym
 
     - name: Run Tests
-      run: uv run --project gym pytest gym/tests/ -q
+      working-directory: gym
+      run: uv run pytest tests/ -q

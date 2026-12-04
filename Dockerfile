@@ -18,6 +18,8 @@ COPY gym/ .
 # Usuario no root
 RUN useradd --no-create-home --shell /bin/false appuser \
     && chown -R appuser /app
+ENV UV_CACHE_DIR=/tmp/uv-cache
+
 USER appuser
 
 EXPOSE 8000

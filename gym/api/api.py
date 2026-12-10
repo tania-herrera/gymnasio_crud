@@ -5,6 +5,7 @@ import os
 from ninja import NinjaAPI
 
 from api.auth import JWTAuth, router as auth_router
+from api.planes import router as planes_router
 from api.schemas import HelloResponse
 
 api = NinjaAPI(
@@ -18,6 +19,7 @@ api = NinjaAPI(
 )
 
 api.add_router("/auth", auth_router, tags=["Authentication"])
+api.add_router("/planes-cuota", planes_router, tags=["Planes de Cuota"])
 
 
 @api.get(

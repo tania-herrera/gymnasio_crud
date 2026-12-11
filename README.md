@@ -1,33 +1,59 @@
 # Sistema de gestión de gimnasio
 
-Proyecto de equipo para desarrollar una API REST y una base de datos que permitan gestionar las operaciones básicas de un gimnasio.
-
-> **Estado del proyecto:** propuesta inicial pendiente de revisión y aprobación del equipo.
+Proyecto de equipo de Factoría F5 para desarrollar una API REST y una base de datos SQL que permitan gestionar las operaciones de un gimnasio.
 
 ## Objetivo
 
-Construir progresivamente un sistema para gestionar los datos del gimnasio, sus socios, los planes de membresía y los pagos. En fases posteriores se podrán incorporar el control de acceso, las clases, las reservas y la gestión de varias sedes.
+Desarrollar un sistema que permita gestionar la información y las operaciones principales de un gimnasio, incluyendo socios, planes, contrataciones, pagos y control de acceso, con posibilidad de incorporar funcionalidades complementarias según las prioridades y el tiempo disponible.
 
-## Alcance por fases
+## Alcance funcional
 
-1. **Configuración y gestión básica:** datos del gimnasio, planes y socios.
-2. **Contratación y pagos:** asignación de planes, pagos y consulta de membresías.
-3. **Control de acceso:** tarjetas o pulseras, validación de membresías y registro de entradas.
-4. **Funcionalidades complementarias:** entrenadores, clases y reservas.
-5. **Expansión a varias sedes:** posible ampliación futura.
+El proyecto contempla el desarrollo de un sistema de gestión de gimnasio organizado en distintas áreas funcionales.
 
-## Documentación
+Para la entrega actual se priorizarán las funcionalidades principales de gestión de socios, planes, contrataciones, pagos y control de acceso. Otras funcionalidades se consideran posibles ampliaciones, sujetas al tiempo disponible y a las prioridades del equipo.
 
-- [Propuesta funcional](docs/propuesta_funcional.md)
-- [Historias de usuario](docs/historias_usuario.md)
-- [Dependencias entre historias](docs/dependencias.md)
-- [Modelo de datos inicial](docs/modelo_datos.md)
-- [Guía de desarrollo](docs/guia_desarrollo.md)
+### Alcance principal
 
-## Tecnologías
+- **Gestión de socios:** registro y consulta de la información de los socios.
+- **Gestión de planes:** administración de los planes, incluyendo su nombre, duración y precio.
+- **Contrataciones:** registro y gestión de las contrataciones de los socios.
+- **Pagos:** registro y consulta del pago asociado a cada contratación, contemplando un único pago por el importe completo.
+- **Control de acceso:** gestión y validación del acceso de los socios al gimnasio, conforme a las condiciones de sus contrataciones y pagos.
 
-Las tecnologías definitivas están pendientes de acuerdo del equipo. Python, MySQL, Docker y un framework para la API son opciones que se están valorando. Git y GitHub se utilizarán para el control de versiones y la colaboración.
+### Ampliaciones previstas, condicionadas al tiempo disponible
 
-## Estado
+- **Entrenadores, clases y reservas:** gestión de estas funcionalidades complementarias.
+- **Gestión de varias sedes:** ampliación del sistema para contemplar diferentes ubicaciones.
 
-La documentación recoge una propuesta de partida. Las decisiones funcionales y técnicas deben revisarse en equipo antes de comenzar la implementación.
+### Fuera del alcance de esta entrega
+
+- **Tarjetas o pulseras físicas de acceso:** no se contempla la integración ni el uso de estos dispositivos en esta versión del sistema.
+
+### Consideraciones sobre el modelo de datos
+
+El diagrama entidad-relación representa la estructura de datos prevista para el sistema y puede incluir entidades relacionadas con funcionalidades futuras.
+
+Por tanto, la presencia de una entidad en el modelo de datos no implica necesariamente que la funcionalidad correspondiente vaya a implementarse en esta entrega.
+
+El modelo contempla la relación entre empresas y sedes, aunque la gestión operativa de varias sedes se considera una ampliación futura.
+
+## Documentación del proyecto
+
+La documentación funcional, técnica y de desarrollo se mantiene en la **Wiki del repositorio**, que constituye el espacio de referencia para consultar su contenido actualizado.
+
+[Consultar la Wiki del proyecto](https://github.com/tania-herrera/gymnasio_crud/wiki)
+
+## Tecnologías y herramientas
+
+El proyecto utiliza las siguientes tecnologías y herramientas:
+
+- **Python** para el desarrollo de la API.
+- **Django y Django Ninja** para la estructura de la aplicación y la exposición de los endpoints REST.
+- **MySQL** como sistema de gestión de base de datos.
+- **Docker y Docker Compose** para la configuración del entorno de desarrollo.
+- **phpMyAdmin** para la administración de la base de datos.
+- **Git y GitHub** para el control de versiones, la colaboración y la gestión del trabajo.
+
+## Desarrollo y colaboración
+
+El trabajo se organiza mediante Scrum, con historias de usuario, seguimiento del avance y revisión de los cambios mediante ramas y Pull Requests.

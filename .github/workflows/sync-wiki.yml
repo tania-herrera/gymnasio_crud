@@ -1,0 +1,44 @@
+name: Sincronizar Drive con Wiki
+
+on:
+  schedule:
+    # Se ejecuta automáticamente cada hora en punto
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    # Permite ejecutarlo manualmente desde la web o app de GitHub
+
+jobs:
+  sync-wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar rclone
+        uses: AnimMouse/setup-rclone@v1
+        with:
+          rclone_config: ${{ secrets.RCLONE_CONF }}
+
+      - name: Clonar repositorio de la Wiki
+        run: |
+          git clone https://x-access-token:${{ secrets.WIKI_PAT }}@github.com/tania-herrera/gymnasio_crud.wiki.git wiki_repo
+
+      - name: Descargar archivos desde Google Drive
+        run: |
+          # Usa 'copy' en lugar de 'sync' para no borrar imágenes o archivos existentes en la Wiki
+          rclone copy gdrive: ./wiki_repo \
+            --drive-root-folder-id=1dbCEf6vTQH4KyImKntLDuHIdmhgAXggr \
+            --drive-export-formats md \
+            --include "*.md" \
+            --exclude ".git/**" \
+            -v
+
+      - name: Subir cambios a la Wiki de GitHub
+        working-directory: ./wiki_repo
+        run: |
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git add .
+          if git diff --staged --quiet; then
+            echo "No hay cambios nuevos en Drive."
+          else
+            git commit -m "Sync: actualización automática desde Google Drive"
+            git push
+          fi

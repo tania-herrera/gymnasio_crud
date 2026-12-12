@@ -1,5 +1,8 @@
 """Schemas for the Gym REST API."""
 
+from typing import Optional
+from datetime import date
+
 from ninja import Schema
 
 
@@ -45,3 +48,34 @@ class HelloResponse(Schema):
     """
 
     message: str
+
+
+class MemberCreateIn(Schema):
+    """Member Create Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    dni_nie: str
+    first_name: str
+    last_name: str
+    date_of_birth: date
+    address: str
+    email: str
+    venue_id: int
+    phone: str
+
+
+class MemberSchema(Schema):
+    """Member Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    id: Optional[int] = None
+    person_id: int
+    venue_id: int
+    user_id: int
+    status: bool = True

@@ -5,6 +5,7 @@ import os
 from ninja import NinjaAPI
 
 from api.auth import JWTAuth, router as auth_router
+from api.members import router as members_router
 from api.schemas import HelloResponse
 
 api = NinjaAPI(
@@ -18,6 +19,7 @@ api = NinjaAPI(
 )
 
 api.add_router("/auth", auth_router, tags=["Authentication"])
+api.add_router("/members", members_router, tags=["Members"])
 
 
 @api.get(

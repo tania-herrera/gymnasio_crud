@@ -1,4 +1,4 @@
-"""Endpoints for Member management (US-22: Member deactivation)."""
+"""Endpoints for Member management (US-22: Deactivation & US-14: Lookup by DNI)."""
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -21,6 +21,21 @@ def _serialize_member(member: Member) -> dict:
         "venue_id": member.venue_id,
         "status": member.status,
     }
+
+
+@router.get(
+    "/by-dni/{dni_nie}",
+    response={200: MemberOut, 404: ErrorResponse},
+    summary="Find a member by NIF/NIE",
+    description="Searches for a gym member using their NIF/NIE identification number.",
+)
+def get_member_by_dni(request, dni_nie: str):
+    normalized_dni = dni_nie.strip().upper()
+    member = get_object_or_404(
+        Member.objects.select_related("person"),
+        person__dni_nie__iexact=normalized_dni,
+    )
+    return 200, _serialize_member(member)
 
 
 @router.get(

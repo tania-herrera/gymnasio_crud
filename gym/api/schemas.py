@@ -63,3 +63,22 @@ class ErrorResponse(Schema):
     """Standard error detail response schema."""
 
     detail: str
+
+
+class MemberEntryIn(Schema):
+    """Input schema to register a member entry by NIF/NIE and venue."""
+
+    dni_nie: str
+    venue_id: int
+
+
+class MemberEntryOut(Schema):
+    """Output schema representing a recorded gym member entry."""
+
+    id: int
+    member_id: int
+    dni_nie: str
+    first_name: str
+    last_name: str
+    venue_id: int
+    entry_datetime: str

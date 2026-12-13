@@ -92,3 +92,20 @@ class Member(models.Model):
 
     def __str__(self) -> str:
         return f"Member #{self.id} - {self.person}"
+
+
+class MemberEntry(models.Model):
+    """Gym access entry log recording when a member enters a specific venue."""
+
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="entries")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.PROTECT, related_name="member_entries"
+    )
+    entry_datetime = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "member_entry"
+        ordering = ["-entry_datetime", "-id"]
+
+    def __str__(self) -> str:
+        return f"Entry #{self.id} - {self.member} @ {self.venue}"

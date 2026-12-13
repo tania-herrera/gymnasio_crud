@@ -1,16 +1,15 @@
+"""Django admin configuration for Gym REST API models."""
+
 from django.contrib import admin
-from api.models import PlanCuota
+
+from .models import InstalmentPlan
 
 
-@admin.register(PlanCuota)
-class PlanCuotaAdmin(admin.ModelAdmin):
-    list_display = (
-        "plan_cuota_id",
-        "nombre",
-        "duracion_meses",
-        "frecuencia_pago",
-        "precio",
-        "activo",
-    )
-    list_filter = ("activo", "frecuencia_pago")
-    search_fields = ("nombre",)
+@admin.register(InstalmentPlan)
+class InstalmentPlanAdmin(admin.ModelAdmin):
+    """Admin view for InstalmentPlan."""
+
+    list_display = ("id", "name", "duration", "price", "payment_frequency", "status")
+    list_filter = ("status", "payment_frequency")
+    search_fields = ("name",)
+    ordering = ("id",)

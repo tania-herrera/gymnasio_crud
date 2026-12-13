@@ -1,4 +1,4 @@
-"""Schemas for the Gym REST API."""
+"""Pydantic schemas for the Gym REST API."""
 
 from decimal import Decimal
 from typing import Literal
@@ -8,22 +8,14 @@ from pydantic import Field, field_validator
 
 
 class LoginIn(Schema):
-    """Login Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Input schema for user login."""
 
     username: str
     password: str
 
 
 class RegisterIn(Schema):
-    """Register Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Input schema for user registration."""
 
     username: str
     email: str
@@ -31,86 +23,78 @@ class RegisterIn(Schema):
 
 
 class TokenOut(Schema):
-    """Token Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Output schema for JWT access token."""
 
     access_token: str
     token_type: str = "bearer"
 
 
 class HelloResponse(Schema):
-    """Hello Response Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Output schema for hello endpoint."""
 
     message: str
 
 
-FrecuenciaPagoLiteral = Literal["pago_mensual", "pago_unico"]
+PaymentFrequencyLiteral = Literal["monthly", "one_time"]
 
 
-class PlanCuotaIn(Schema):
-    """Esquema de entrada para crear un PlanCuota (CT-02)."""
+class InstalmentPlanIn(Schema):
+    """Input schema for creating an InstalmentPlan."""
 
-    nombre: str = Field(..., min_length=1, max_length=100)
-    duracion_meses: int = Field(..., gt=0)
-    precio: Decimal = Field(..., gt=Decimal("0.00"), max_digits=10, decimal_places=2)
-    frecuencia_pago: FrecuenciaPagoLiteral
+    name: str = Field(..., min_length=1, max_length=100)
+    duration: int = Field(..., gt=0)
+    price: Decimal = Field(..., gt=Decimal("0.00"), max_digits=10, decimal_places=2)
+    payment_frequency: PaymentFrequencyLiteral = "monthly"
 
-    @field_validator("nombre")
+    @field_validator("name")
     @classmethod
-    def nombre_no_vacio(cls, value: str) -> str:
+    def name_must_not_be_blank(cls, value: str) -> str:
         cleaned = value.strip()
         if not cleaned:
-            raise ValueError("El nombre del plan no puede estar vacío.")
+            raise ValueError("Plan name cannot be empty or whitespace.")
         return cleaned
 
 
-class PlanCuotaUpdate(Schema):
-    """Esquema de entrada para modificar parcialmente un PlanCuota."""
+class InstalmentPlanUpdate(Schema):
+    """Input schema for partially updating an InstalmentPlan."""
 
-    nombre: str | None = Field(default=None, min_length=1, max_length=100)
-    duracion_meses: int | None = Field(default=None, gt=0)
-    precio: Decimal | None = Field(
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    duration: int | None = Field(default=None, gt=0)
+    price: Decimal | None = Field(
         default=None, gt=Decimal("0.00"), max_digits=10, decimal_places=2
     )
-    frecuencia_pago: FrecuenciaPagoLiteral | None = None
-    activo: bool | None = None
+    payment_frequency: PaymentFrequencyLiteral | None = None
+    status: bool | None = None
 
-    @field_validator("nombre")
+    @field_validator("name")
     @classmethod
-    def nombre_no_vacio(cls, value: str | None) -> str | None:
+    def name_must_not_be_blank(cls, value: str | None) -> str | None:
         if value is None:
             return None
         cleaned = value.strip()
         if not cleaned:
-            raise ValueError("El nombre del plan no puede estar vacío.")
+            raise ValueError("Plan name cannot be empty or whitespace.")
         return cleaned
 
 
-class PlanCuotaEstadoIn(Schema):
-    """Esquema para activar o desactivar un PlanCuota."""
+class InstalmentPlanStatusIn(Schema):
+    """Input schema for enabling or disabling an InstalmentPlan."""
 
-    activo: bool
+    status: bool
 
 
-class PlanCuotaOut(Schema):
-    """Esquema de salida con los datos completos de un PlanCuota."""
+class InstalmentPlanOut(Schema):
+    """Output schema representing an InstalmentPlan."""
 
-    plan_cuota_id: int
-    nombre: str
-    duracion_meses: int
-    precio: Decimal
-    frecuencia_pago: str
-    activo: bool
+    id: int
+    name: str
+    duration: int
+    price: Decimal
+    payment_frequency: str
+    status: bool
 
 
 class ErrorResponse(Schema):
-    """Esquema estándar para respuestas de error."""
+    """Standard error detail response schema."""
 
     detail: str

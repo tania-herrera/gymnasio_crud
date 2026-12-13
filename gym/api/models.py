@@ -1,4 +1,4 @@
-"""Database models for Gym REST API."""
+"""Database models for the Gym REST API."""
 
 from decimal import Decimal
 
@@ -6,41 +6,53 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 
-class PlanCuota(models.Model):
-    """Commercial fee plan offered by the gym (CT-02 · Plan_Cuota)."""
+class InstalmentPlan(models.Model):
+    """Subscription pricing plan offered by the gym (US-02 / CT-02)."""
 
-    class FrecuenciaPago(models.TextChoices):
-        PAGO_MENSUAL = "pago_mensual", "Pago mensual"
-        PAGO_UNICO = "pago_unico", "Pago único"
+    class PaymentFrequency(models.TextChoices):
+        MONTHLY = "monthly", "Monthly payment"
+        ONE_TIME = "one_time", "One-time payment"
 
-    plan_cuota_id = models.AutoField(primary_key=True)
-    nombre = models.CharField(max_length=100, unique=True)
-    duracion_meses = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)],
+    name = models.CharField(
+        max_length=100,
+        unique=True,
+        help_text="Unique commercial name of the instalment plan.",
     )
-    precio = models.DecimalField(
+    duration = models.PositiveIntegerField(
+        validators=[MinValueValidator(1)],
+        help_text="Plan duration in months (must be greater than 0).",
+    )
+    price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Plan price in currency units (must be greater than 0).",
     )
-    frecuencia_pago = models.CharField(
+    payment_frequency = models.CharField(
         max_length=20,
-        choices=FrecuenciaPago.choices,
+        choices=PaymentFrequency.choices,
+        default=PaymentFrequency.MONTHLY,
+        help_text="Payment frequency: monthly or one_time.",
     )
-    activo = models.BooleanField(default=True)
+    status = models.BooleanField(
+        default=True,
+        help_text="Indicates whether the plan is active and available for new contracts.",
+    )
 
     class Meta:
-        db_table = "plan_cuota"
-        ordering = ["plan_cuota_id"]
+        db_table = "instalment_plan"
+        ordering = ["id"]
+        verbose_name = "Instalment Plan"
+        verbose_name_plural = "Instalment Plans"
 
     def __str__(self) -> str:
-        return f"{self.nombre} ({self.duracion_meses}m - {self.frecuencia_pago})"
+        return f"{self.name} ({self.duration}m - {self.price})"
 
-    def tiene_contrataciones(self) -> bool:
-        """Check if the plan is referenced by any Contratacion."""
-        related_manager = getattr(self, "contrataciones", None) or getattr(
-            self, "contratacion_set", None
-        )
-        if related_manager is None:
-            return False
-        return related_manager.exists()
+    def has_contracts(self) -> bool:
+        """Return True if this plan is referenced by any existing contract."""
+        for relation in self._meta.related_objects:
+            accessor = relation.get_accessor_name()
+            related_manager = getattr(self, accessor, None)
+            if related_manager is not None and related_manager.exists():
+                return True
+        return False

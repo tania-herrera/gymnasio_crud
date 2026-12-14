@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Router, Status
 
 from api.models import Venue
-from api.schemas import VenueIn, VenueOut
+from api.schemas.venue import VenueIn, VenueOut
 
 router = Router(tags=["Venues"])
 

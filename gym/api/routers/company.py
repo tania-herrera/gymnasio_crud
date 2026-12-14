@@ -5,7 +5,7 @@ from ninja import Router, Status
 from ninja.errors import HttpError
 
 from api.models import Company
-from api.schemas import CompanyIn, CompanyOut
+from api.schemas.company import CompanyIn, CompanyOut
 
 router = Router(tags=["Company"])
 

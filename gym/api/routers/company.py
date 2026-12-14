@@ -2,6 +2,7 @@
 
 from django.shortcuts import get_object_or_404
 from ninja import Router, Status
+from ninja.errors import HttpError
 
 from api.models import Company
 from api.schemas import CompanyIn, CompanyOut
@@ -19,7 +20,12 @@ def create_company(request, payload: CompanyIn):
 
     Returns:
         CompanyOut: Created company object with status 201.
+
+    Raises:
+        HttpError: 400 if a company already exists.
     """
+    if Company.objects.exists():
+        raise HttpError(400, "Only one company can be created.")
     return Status(201, Company.objects.create(**payload.dict()))
 
 
@@ -69,18 +75,18 @@ def update_company(request, company_id: int, payload: CompanyIn):
     return company
 
 
-# @router.delete("/{company_id}", response={204: None})
-# def delete_company(request, company_id: int):
-#     """Disable a specific company by setting its status to False.
+@router.delete("/{company_id}", response={204: None})
+def delete_company(request, company_id: int):
+    """Disable a specific company by setting its status to False.
 
-#     Args:
-#         request (obj): Request object.
-#         company_id (int): The ID of the company to disable.
+    Args:
+        request (obj): Request object.
+        company_id (int): The ID of the company to disable.
 
-#     Returns:
-#         Status: The status of the operation.
-#     """
-#     company = get_object_or_404(Company, id=company_id)
-#     company.status = False
-#     company.save()
-#     return Status(204, None)
+    Returns:
+        Status: The status of the operation.
+    """
+    company = get_object_or_404(Company, id=company_id)
+    company.status = False
+    company.save()
+    return Status(204, None)

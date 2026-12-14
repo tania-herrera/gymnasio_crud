@@ -61,10 +61,10 @@ class MemberCreateIn(Schema):
     first_name: str
     last_name: str
     date_of_birth: date
-    address: str
+    address: str = ""
     email: str
     venue_id: int
-    phone: str
+    phone: str = ""
 
 
 class MemberSchema(Schema):

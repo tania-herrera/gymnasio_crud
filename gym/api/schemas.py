@@ -111,3 +111,20 @@ class MemberDetailOut(Schema):
     user_id: Optional[int] = None
     status: bool
     person: PersonOut
+
+
+class MemberUpdateIn(Schema):
+    """Member Update Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    dni_nie: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    date_of_birth: Optional[date] = None
+    address: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    venue_id: Optional[int] = None

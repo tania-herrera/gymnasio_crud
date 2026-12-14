@@ -141,3 +141,71 @@ def test_get_member_without_token(client, member):
     """Without a token the endpoint is not accessible."""
     response = client.get(f"/members/{member.id}")
     assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_update_member(client, auth_headers, member):
+    """Modifying a field updates the person and keeps the id."""
+    response = client.patch(
+        f"/members/{member.id}",
+        json={"first_name": "Maria"},
+        headers=auth_headers,
+    )
+    assert response.status_code == 200
+    assert response.json()["id"] == member.id
+    assert response.json()["person"]["first_name"] == "Maria"
+    member.person.refresh_from_db()
+    assert member.person.first_name == "Maria"
+
+
+@pytest.mark.django_db
+def test_update_member_is_idempotent(client, auth_headers, member):
+    """Repeating the same update gives the same result."""
+    payload = {"phone": "600123456"}
+    first = client.patch(f"/members/{member.id}", json=payload, headers=auth_headers)
+    second = client.patch(f"/members/{member.id}", json=payload, headers=auth_headers)
+    assert first.status_code == second.status_code == 200
+    assert first.json() == second.json()
+    assert Member.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_update_member_not_found(client, auth_headers):
+    response = client.patch(
+        "/members/9999", json={"first_name": "X"}, headers=auth_headers
+    )
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_update_member_venue_not_found(client, auth_headers, member):
+    response = client.patch(
+        f"/members/{member.id}", json={"venue_id": 9999}, headers=auth_headers
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_update_member_duplicate_dni(client, auth_headers, member, venue):
+    """The DNI/NIE of another member cannot be used."""
+    other = Person.objects.create(
+        dni_nie="87654321X",
+        first_name="Luis",
+        last_name="Perez",
+        date_of_birth="1990-01-01",
+        email="luis@example.com",
+    )
+    Member.objects.create(person=other, venue=venue)
+    response = client.patch(
+        f"/members/{member.id}", json={"dni_nie": "87654321X"}, headers=auth_headers
+    )
+    assert response.status_code == 409
+
+
+@pytest.mark.django_db
+def test_update_member_same_dni_is_allowed(client, auth_headers, member):
+    """Sending its own DNI/NIE is not a duplicate."""
+    response = client.patch(
+        f"/members/{member.id}", json={"dni_nie": "12345678Z"}, headers=auth_headers
+    )
+    assert response.status_code == 200

@@ -3,7 +3,7 @@
 from django.db import IntegrityError, transaction
 from ninja import Router, Status
 from ninja.errors import HttpError
-from .schemas import MemberCreateIn, MemberDetailOut, MemberSchema
+from .schemas import MemberCreateIn, MemberDetailOut, MemberSchema, MemberUpdateIn
 
 from .models import Member, Person, Venue
 
@@ -58,4 +58,45 @@ def get_member(request, member_id: int):
         member = Member.objects.select_related("person").get(id=member_id)
     except Member.DoesNotExist:
         raise HttpError(404, "Member not found")
+    return member
+
+
+@router.patch(
+    "/{member_id}",
+    response={200: MemberDetailOut},
+    summary="Update a member",
+    description="Update the personal data or the venue of a member.",
+)
+def update_member(request, member_id: int, payload: MemberUpdateIn):
+    try:
+        member = Member.objects.select_related("person").get(id=member_id)
+    except Member.DoesNotExist:
+        raise HttpError(404, "Member not found")
+
+    data = payload.dict(exclude_unset=True)
+
+    if "venue_id" in data:
+        if not Venue.objects.filter(id=data["venue_id"]).exists():
+            raise HttpError(400, "Venue does not exist")
+        member.venue_id = data.pop("venue_id")
+
+    if "dni_nie" in data:
+        data["dni_nie"] = normalize_dni_nie(data["dni_nie"])
+        if (
+            Person.objects.filter(dni_nie=data["dni_nie"])
+            .exclude(id=member.person_id)
+            .exists()
+        ):
+            raise HttpError(409, "A person with this DNI/NIE already exists")
+
+    for field, value in data.items():
+        setattr(member.person, field, value)
+
+    try:
+        with transaction.atomic():
+            member.person.save()
+            member.save()
+    except IntegrityError:
+        raise HttpError(409, "A person with this DNI/NIE already exists")
+
     return member

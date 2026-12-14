@@ -104,3 +104,40 @@ def test_create_member_duplicate_dni_normalized(client, auth_headers, venue):
     response = client.post("/members/", json=payload, headers=auth_headers)
     assert response.status_code == 409
     assert Member.objects.count() == 1
+
+
+@pytest.fixture
+def member(venue):
+    person = Person.objects.create(
+        dni_nie="12345678Z",
+        first_name="Ana",
+        last_name="Garcia",
+        date_of_birth="1995-05-12",
+        email="ana@example.com",
+    )
+    return Member.objects.create(person=person, venue=venue)
+
+
+@pytest.mark.django_db
+def test_get_member(client, auth_headers, member):
+    """An existing member is returned with its personal data."""
+    response = client.get(f"/members/{member.id}", headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == member.id
+    assert data["person"]["dni_nie"] == "12345678Z"
+    assert data["person"]["first_name"] == "Ana"
+
+
+@pytest.mark.django_db
+def test_get_member_not_found(client, auth_headers):
+    """A member that does not exist returns 404."""
+    response = client.get("/members/9999", headers=auth_headers)
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_get_member_without_token(client, member):
+    """Without a token the endpoint is not accessible."""
+    response = client.get(f"/members/{member.id}")
+    assert response.status_code == 401

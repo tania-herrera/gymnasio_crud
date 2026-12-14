@@ -79,3 +79,35 @@ class MemberSchema(Schema):
     venue_id: int
     user_id: Optional[int] = None
     status: bool = True
+
+
+class PersonOut(Schema):
+    """Person Output Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    id: int
+    dni_nie: str
+    first_name: str
+    last_name: str
+    date_of_birth: Optional[date] = None
+    address: str
+    email: str
+    phone: str
+    status: bool
+
+
+class MemberDetailOut(Schema):
+    """Member Detail Output Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    id: int
+    venue_id: int
+    user_id: Optional[int] = None
+    status: bool
+    person: PersonOut

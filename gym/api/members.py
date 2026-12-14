@@ -3,9 +3,9 @@
 from django.db import IntegrityError, transaction
 from ninja import Router, Status
 from ninja.errors import HttpError
+from .schemas import MemberCreateIn, MemberDetailOut, MemberSchema
 
 from .models import Member, Person, Venue
-from .schemas import MemberCreateIn, MemberSchema
 
 router = Router()
 
@@ -45,3 +45,17 @@ def create_member(request, payload: MemberCreateIn):
         raise HttpError(409, "A person with this DNI/NIE already exists")
 
     return Status(201, member)
+
+
+@router.get(
+    "/{member_id}",
+    response={200: MemberDetailOut},
+    summary="Get a member",
+    description="Get a member with its personal data.",
+)
+def get_member(request, member_id: int):
+    try:
+        member = Member.objects.select_related("person").get(id=member_id)
+    except Member.DoesNotExist:
+        raise HttpError(404, "Member not found")
+    return member

@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "debug_toolbar",
     "ninja",
+    "phonenumber_field",
     "api",
 ]
 

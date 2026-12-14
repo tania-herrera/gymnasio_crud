@@ -13,7 +13,7 @@ def client():
 
 def test_hello(client):
     """Hello, World! view."""
-    response = client.get("/hello")
+    response = client.get("/hello/")
     assert response.status_code == 200
     assert response.json() == {"message": "Hello, World!"}
 

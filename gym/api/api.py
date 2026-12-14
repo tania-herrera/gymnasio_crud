@@ -19,4 +19,3 @@ api = NinjaAPI(
 api.add_router("/auth", auth_router, tags=["Authentication"])
 api.add_router("/company", "api.routers.company.router")
 api.add_router("/venues", "api.routers.venue.router")
-api.add_router("/hello", "api.routers.hello.router")

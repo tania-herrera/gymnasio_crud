@@ -1,11 +1,22 @@
 """Member endpoints for the Gym REST API."""
 
+from typing import Optional
+
 from django.db import IntegrityError, transaction
 from ninja import Router, Status
 from ninja.errors import HttpError
-from .schemas import MemberCreateIn, MemberDetailOut, MemberSchema, MemberUpdateIn
 
+# listados y filtros
+from ninja.pagination import paginate
 from .models import Member, Person, Venue
+from .schemas import (
+    MemberCreateIn,
+    MemberDetailOut,
+    MemberListOut,
+    MemberSchema,
+    MemberUpdateIn,
+)
+
 
 router = Router()
 
@@ -100,3 +111,29 @@ def update_member(request, member_id: int, payload: MemberUpdateIn):
         raise HttpError(409, "A person with this DNI/NIE already exists")
 
     return member
+
+
+@router.get(
+    "/",
+    response=list[MemberListOut],
+    summary="List members",
+    description="List members with pagination and optional filters.",
+)
+@paginate
+def list_members(
+    request,
+    dni_nie: Optional[str] = None,
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None,
+    venue_id: Optional[int] = None,
+):
+    members = Member.objects.select_related("person", "venue").order_by("id")
+    if dni_nie:
+        members = members.filter(person__dni_nie__icontains=normalize_dni_nie(dni_nie))
+    if first_name:
+        members = members.filter(person__first_name__icontains=first_name)
+    if last_name:
+        members = members.filter(person__last_name__icontains=last_name)
+    if venue_id is not None:
+        members = members.filter(venue_id=venue_id)
+    return members

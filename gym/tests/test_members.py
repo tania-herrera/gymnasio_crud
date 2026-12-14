@@ -209,3 +209,80 @@ def test_update_member_same_dni_is_allowed(client, auth_headers, member):
         f"/members/{member.id}", json={"dni_nie": "12345678Z"}, headers=auth_headers
     )
     assert response.status_code == 200
+
+
+def create_member_with_dni(venue, dni, first_name, status=True):
+    person = Person.objects.create(
+        dni_nie=dni,
+        first_name=first_name,
+        last_name="Test",
+        date_of_birth="1990-01-01",
+        email=f"{dni}@example.com",
+    )
+    return Member.objects.create(person=person, venue=venue, status=status)
+
+
+@pytest.mark.django_db
+def test_list_members_empty(client, auth_headers):
+    response = client.get("/members/", headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["count"] == 0
+
+
+@pytest.mark.django_db
+def test_list_members_fields(client, auth_headers, venue):
+    create_member_with_dni(venue, "11111111A", "Ana")
+    response = client.get("/members/", headers=auth_headers)
+    item = response.json()["items"][0]
+    assert item["first_name"] == "Ana"
+    assert item["dni_nie"] == "11111111A"
+    assert item["venue_name"] == "Main Venue"
+
+
+@pytest.mark.django_db
+def test_list_members_filter_dni_nie(client, auth_headers, venue):
+    create_member_with_dni(venue, "11111111A", "Ana")
+    create_member_with_dni(venue, "22222222B", "Luis")
+    response = client.get("/members/?dni_nie=22222222b", headers=auth_headers)
+    assert response.json()["count"] == 1
+    assert response.json()["items"][0]["first_name"] == "Luis"
+
+
+@pytest.mark.django_db
+def test_list_members_filter_first_name(client, auth_headers, venue):
+    create_member_with_dni(venue, "11111111A", "Ana")
+    create_member_with_dni(venue, "22222222B", "Luis")
+    response = client.get("/members/?first_name=lui", headers=auth_headers)
+    assert response.json()["count"] == 1
+
+
+@pytest.mark.django_db
+def test_list_members_filter_last_name(client, auth_headers, venue):
+    create_member_with_dni(venue, "11111111A", "Ana")
+    response = client.get("/members/?last_name=tes", headers=auth_headers)
+    assert response.json()["count"] == 1
+
+
+@pytest.mark.django_db
+def test_list_members_filter_venue(client, auth_headers, venue):
+    other = Venue.objects.create(company=venue.company, name="Other Venue")
+    create_member_with_dni(venue, "11111111A", "Ana")
+    create_member_with_dni(other, "22222222B", "Luis")
+    response = client.get(f"/members/?venue_id={other.id}", headers=auth_headers)
+    assert response.json()["count"] == 1
+    assert response.json()["items"][0]["venue_name"] == "Other Venue"
+
+
+@pytest.mark.django_db
+def test_list_members_pagination(client, auth_headers, venue):
+    for i in range(3):
+        create_member_with_dni(venue, f"{i}0000000A", f"Name{i}")
+    response = client.get("/members/?limit=2", headers=auth_headers)
+    assert response.json()["count"] == 3
+    assert len(response.json()["items"]) == 2
+
+
+@pytest.mark.django_db
+def test_list_members_without_token(client):
+    response = client.get("/members/")
+    assert response.status_code == 401

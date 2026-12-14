@@ -1,9 +1,10 @@
 """Schemas for the Gym REST API."""
 
-from typing import Optional
 from datetime import date
+from typing import Optional
 
 from ninja import Schema
+from pydantic import Field
 
 
 class LoginIn(Schema):
@@ -128,3 +129,18 @@ class MemberUpdateIn(Schema):
     email: Optional[str] = None
     phone: Optional[str] = None
     venue_id: Optional[int] = None
+
+
+class MemberListOut(Schema):
+    """Member List Output Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    id: int
+    first_name: str = Field(..., alias="person.first_name")
+    last_name: str = Field(..., alias="person.last_name")
+    dni_nie: str = Field(..., alias="person.dni_nie")
+    venue_id: int
+    venue_name: str = Field(..., alias="venue.name")

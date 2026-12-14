@@ -1,17 +1,10 @@
-"""Application service for registering the one-time payment in US-08.
-
-The service is intentionally independent from the HTTP layer and from the
-Contract ORM model. US-07 must call it from its formalization transaction,
-providing the current status read from CONTRACT_STATUS_HISTORY and a payment
-store backed by the PAYMENT model.
-"""
+"""Application service for registering the one-time payment in US-08."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Protocol
-
 
 PENDING_PAYMENT = "pending_payment"
 
@@ -33,11 +26,10 @@ class PaymentConflictError(PaymentRegistrationError):
 
 
 class DuplicatePaymentError(Exception):
-    """Repository signal for the unique PAYMENT.contract_id constraint only.
+    """Repository signal that a payment already exists for the contract.
 
-    A Django repository adapter must raise this only when it has identified
-    the unique constraint violation for PAYMENT.contract_id. Other
-    IntegrityError instances must propagate unchanged.
+    The service re-reads that payment and decides whether the retry is
+    equivalent or conflicts with the previously confirmed result.
     """
 
 
@@ -69,13 +61,32 @@ class PaymentStore(Protocol):
         amount: Decimal,
         payment_date: datetime,
     ) -> PaymentRecord:
-        """Persist a payment; raise DuplicatePaymentError on the unique FK."""
+        """Persist a payment; signal an existing unique contract payment."""
         ...
+
+
+def _to_decimal(value: object, *, field_name: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        message = f"{field_name} must be a valid decimal amount."
+        raise InvalidPaymentDataError(message) from exc
+
+    if not result.is_finite():
+        raise InvalidPaymentDataError(f"{field_name} must be a finite decimal amount.")
+    if result <= Decimal("0"):
+        raise InvalidPaymentDataError(f"{field_name} must be greater than zero.")
+    if result.as_tuple().exponent < -2:
+        raise InvalidPaymentDataError(
+            f"{field_name} cannot have more than two decimal places."
+        )
+    return result
 
 
 def _validate_payment_date(payment_date: datetime, now: datetime) -> None:
     if not isinstance(payment_date, datetime):
-        raise InvalidPaymentDataError("payment_date is required and must be a datetime.")
+        message = "payment_date is required and must be a datetime."
+        raise InvalidPaymentDataError(message)
 
     if payment_date.utcoffset() is None or now.utcoffset() is None:
         raise InvalidPaymentDataError("payment_date and now must be timezone-aware.")
@@ -86,37 +97,23 @@ def _validate_payment_date(payment_date: datetime, now: datetime) -> None:
 
 def _get_plan_amount(contract: ContractForPayment) -> Decimal:
     try:
-        amount = Decimal(contract.instalment_plan.price)
-    except (AttributeError, TypeError, ValueError) as exc:
+        raw_amount = contract.instalment_plan.price
+    except AttributeError as exc:
         raise InvalidPaymentDataError(
             "The contract must reference an instalment plan with a valid price."
         ) from exc
-
-    if not amount.is_finite() or amount <= Decimal("0"):
-        raise InvalidPaymentDataError("The plan price must be greater than zero.")
-
-    if amount.as_tuple().exponent < -2:
-        raise InvalidPaymentDataError("The plan price cannot have more than two decimal places.")
-
-    return amount
-
-
-def _same_payment(
-    existing: PaymentRecord,
-    *,
-    amount: Decimal,
-    payment_date: datetime,
-) -> bool:
-    return Decimal(existing.amount) == amount and existing.payment_date == payment_date
+    return _to_decimal(raw_amount, field_name="plan price")
 
 
 def _resolve_existing_payment(
     existing: PaymentRecord,
     *,
     amount: Decimal,
-    payment_date: datetime,
 ) -> PaymentRecord:
-    if _same_payment(existing, amount=amount, payment_date=payment_date):
+    # payment_date is assigned by the server at confirmation time, so a retry
+    # can arrive later with a different generated timestamp. The request's
+    # business payload is the amount; an equal amount returns the original row.
+    if _to_decimal(existing.amount, field_name="stored payment amount") == amount:
         return existing
 
     raise PaymentConflictError(
@@ -128,33 +125,40 @@ def register_payment(
     *,
     contract: ContractForPayment,
     current_status: str,
+    amount: Decimal,
     payment_date: datetime,
     payment_store: PaymentStore,
     now: datetime | None = None,
 ) -> PaymentRecord:
     """Register or return the unique full payment for a contract.
 
-    The amount is derived from the associated plan; callers cannot choose a
-    partial or arbitrary amount. Equivalent retries return the existing row.
-    The function does not create status-history events or change contract
-    status: those actions belong to US-07 and its enclosing transaction.
+    The caller supplies the amount from the formalization request. It must
+    equal the full price of the associated plan; partial or arbitrary amounts
+    are rejected. The service does not create status-history events or change
+    contract status: those actions belong to US-07 and its transaction.
     """
     current_time = now or datetime.now(timezone.utc)
     _validate_payment_date(payment_date, current_time)
-    amount = _get_plan_amount(contract)
+    requested_amount = _to_decimal(amount, field_name="amount")
 
     contract_id = getattr(contract, "pk", None)
-    if not isinstance(contract_id, int) or contract_id <= 0:
+    if (
+        isinstance(contract_id, bool)
+        or not isinstance(contract_id, int)
+        or contract_id <= 0
+    ):
         raise InvalidPaymentDataError("The contract must have a persisted identifier.")
 
-    # Check first so a successful retry remains idempotent even after US-07
-    # has moved the contract out of pending_payment.
+    # Check first so a successful retry remains idempotent after US-07 has
+    # moved the contract out of pending_payment.
     existing = payment_store.get_by_contract_id(contract_id)
     if existing is not None:
-        return _resolve_existing_payment(
-            existing,
-            amount=amount,
-            payment_date=payment_date,
+        return _resolve_existing_payment(existing, amount=requested_amount)
+
+    plan_amount = _get_plan_amount(contract)
+    if requested_amount != plan_amount:
+        raise InvalidPaymentDataError(
+            "amount must match the full price of the contract's instalment plan."
         )
 
     if current_status != PENDING_PAYMENT:
@@ -166,7 +170,7 @@ def register_payment(
     try:
         return payment_store.create(
             contract=contract,
-            amount=amount,
+            amount=plan_amount,
             payment_date=payment_date,
         )
     except DuplicatePaymentError:
@@ -174,8 +178,4 @@ def register_payment(
         existing = payment_store.get_by_contract_id(contract_id)
         if existing is None:
             raise
-        return _resolve_existing_payment(
-            existing,
-            amount=amount,
-            payment_date=payment_date,
-        )
+        return _resolve_existing_payment(existing, amount=requested_amount)

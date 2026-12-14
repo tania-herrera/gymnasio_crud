@@ -77,5 +77,5 @@ class MemberSchema(Schema):
     id: Optional[int] = None
     person_id: int
     venue_id: int
-    user_id: int
+    user_id: Optional[int] = None
     status: bool = True

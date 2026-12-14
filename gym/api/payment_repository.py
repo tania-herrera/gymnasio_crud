@@ -2,14 +2,14 @@
 
 The Payment model is injected so this adapter can be developed before the
 Contract model is integrated into the shared app. The final model must expose
-`contract` as a unique ForeignKey, as specified by ER v0.6 / CT-04.
+contract as a unique ForeignKey, as specified by ER v0.6 / CT-04.
 """
 
 from .payment_service import DuplicatePaymentError
 
 
 class DjangoPaymentStore:
-    """Persist payments through a Django model with unique `contract_id`."""
+    """Persist payments through a Django model with unique contract_id."""
 
     def __init__(self, payment_model):
         self.payment_model = payment_model
@@ -27,7 +27,5 @@ class DjangoPaymentStore:
             },
         )
         if not created:
-            raise DuplicatePaymentError(
-                "A payment already exists for this contract."
-            )
+            raise DuplicatePaymentError("A payment already exists for this contract.")
         return payment

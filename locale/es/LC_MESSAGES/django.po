@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gym_api_rest\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 00:53+0100\n"
-"PO-Revision-Date: 2026-12-12 00:13+0100\n"
+"POT-Creation-Date: 2026-12-14 22:22+0100\n"
+"PO-Revision-Date: 2026-12-12 10:24+0100\n"
 "Last-Translator: Leonardo J. Caballero G. <leonardocaballero@gmail.com>\n"
 "Language-Team: \n"
 "Language: es\n"
@@ -18,6 +18,10 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: Poedit 3.10\n"
+
+#: api/apps.py:31
+msgid "Gym REST API"
+msgstr "API REST Gimnasio"
 
 #: api/models/company.py:32
 msgid "Legal Name"
@@ -168,6 +172,6 @@ msgstr "Sede"
 msgid "Venues"
 msgstr "Sedes"
 
-#: api/validators.py:22
+#: api/validators.py:21
 msgid "Enter a valid Spanish CIF."
 msgstr "Introduzca un CIF español válido."

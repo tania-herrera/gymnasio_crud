@@ -185,9 +185,11 @@ def test_equivalent_retry_returns_existing_payment_after_status_transition():
         status=history.status,
         payment_date=original_date,
     )
-    history.status = "active"
-    history.changed_at = timezone.now()
-    history.save()
+    US08TestContractStatusHistory.objects.create(
+        contract=contract,
+        status="active",
+        changed_at=timezone.now(),
+    )
 
     retried = call_register_payment(
         contract,
@@ -200,7 +202,7 @@ def test_equivalent_retry_returns_existing_payment_after_status_transition():
     assert US08TestPayment.objects.filter(contract_id=contract.pk).count() == 1
     assert US08TestContractStatusHistory.objects.filter(
         contract_id=contract.pk
-    ).count() == 1
+    ).count() == 2
 
 
 def test_incompatible_retry_returns_conflict_and_preserves_original_payment():

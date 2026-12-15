@@ -8,8 +8,8 @@ from ninja.errors import HttpError
 
 # listados y filtros
 from ninja.pagination import paginate
-from .models import Member, Person, Venue
-from .schemas import (
+from api.models import Member, Person, Venue
+from api.schemas.members import (
     MemberCreateIn,
     MemberDetailOut,
     MemberListOut,

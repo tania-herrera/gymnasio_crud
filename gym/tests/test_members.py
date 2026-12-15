@@ -23,7 +23,7 @@ def auth_headers(db):
 @pytest.fixture
 def venue(db):
     company = Company.objects.create(name="Gym Company", tax_id="B12345678")
-    return Venue.objects.create(company=company, name="Main Venue")
+    return Venue.objects.create(company_id=company, name="Main Venue")
 
 
 def valid_payload(venue):
@@ -265,7 +265,8 @@ def test_list_members_filter_last_name(client, auth_headers, venue):
 
 @pytest.mark.django_db
 def test_list_members_filter_venue(client, auth_headers, venue):
-    other = Venue.objects.create(company=venue.company, name="Other Venue")
+    other_company = Company.objects.create(name="Other Company", tax_id="B87654321")
+    other = Venue.objects.create(company_id=other_company, name="Other Venue")
     create_member_with_dni(venue, "11111111A", "Ana")
     create_member_with_dni(other, "22222222B", "Luis")
     response = client.get(f"/members/?venue_id={other.id}", headers=auth_headers)

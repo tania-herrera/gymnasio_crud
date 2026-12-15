@@ -1,0 +1,32 @@
+.states
+__pycache__/
+*.db
+assets/external/
+.web
+*.py[cod]
+
+# Temporal files
+*~
+__pycache__
+
+# Visual Studio Code
+*.code-workspace
+
+# System data
+logs/*.log
+
+# Sqlite3
+*.sqlite3
+
+# Django collected static files
+staticfiles/
+
+# i18n compiled message files
+*.mo
+
+# Environment secrets
+.env
+
+# Python virtual environments
+.venv/
+venv/

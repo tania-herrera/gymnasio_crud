@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+gym/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+gym/db.sqlite3
+.env
+docs/
+*.md
+.pre-commit-config.yaml

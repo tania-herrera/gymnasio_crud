@@ -58,11 +58,7 @@ def register(request, data: RegisterIn):
 
             if data.person is not None:
                 dni_nie = normalize_dni_nie(data.person.dni_nie)
-                person = (
-                    Person.objects.select_for_update()
-                    .filter(dni_nie=dni_nie)
-                    .first()
-                )
+                person = Person.objects.select_for_update().filter(dni_nie=dni_nie).first()
 
                 if person is not None:
                     if person.user_id is not None:

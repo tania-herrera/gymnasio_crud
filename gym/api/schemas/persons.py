@@ -4,12 +4,19 @@ from typing import Optional
 from ninja import Schema
 
 
-class PersonOut(Schema):
-    """Person Output Schema
+class PersonRegistrationIn(Schema):
+    """Personal data linked to a Django account during account registration."""
 
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    dni_nie: str
+    first_name: str
+    last_name: str
+    date_of_birth: date
+    address: str = ""
+    phone: str = ""
+
+
+class PersonOut(Schema):
+    """Person Output Schema."""
 
     id: int
     dni_nie: str

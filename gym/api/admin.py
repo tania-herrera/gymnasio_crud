@@ -1,1 +1,23 @@
-# Register your models here.
+"""Register Models into the Django Admin site for the gym API."""
+
+from django.contrib import admin
+from django.contrib.auth.models import Group, User  # noqa: F401 — registered by auth
+
+from api.models import Company, Venue
+
+
+@admin.register(Company)
+class CompanyAdmin(admin.ModelAdmin):
+    list_display = ("name", "tax_id", "city", "province", "currency", "status")
+    list_filter = ("city", "province", "status")
+    search_fields = ("name", "tax_id")
+    ordering = ("-status",)
+    readonly_fields = ("currency",)
+
+
+@admin.register(Venue)
+class VenueAdmin(admin.ModelAdmin):
+    list_display = ("name", "company_id", "city", "province", "zip_code", "phone")
+    list_filter = ("city", "province", "status")
+    search_fields = ("name", "company__name")
+    ordering = ("-status",)

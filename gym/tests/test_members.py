@@ -23,7 +23,7 @@ def auth_headers(db):
 @pytest.fixture
 def venue(db):
     company = Company.objects.create(name="Gym Company", tax_id="B12345678")
-    return Venue.objects.create(company=company, name="Main Venue")
+    return Venue.objects.create(company_id=company, name="Main Venue")
 
 
 def valid_payload(venue):

@@ -3,9 +3,14 @@
 from django.db import IntegrityError, transaction
 from ninja import Router, Status
 from ninja.errors import HttpError
-from .schemas import MemberCreateIn, MemberDetailOut, MemberSchema, MemberUpdateIn
+from api.schemas.members import (
+    MemberCreateIn,
+    MemberDetailOut,
+    MemberSchema,
+    MemberUpdateIn,
+)
 
-from .models import Member, Person, Venue
+from api.models import Member, Person, Venue
 
 router = Router()
 

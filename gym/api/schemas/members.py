@@ -7,14 +7,22 @@ from pydantic import Field
 
 
 class MemberCreateIn(Schema):
-    """Register a member profile for an existing Person with a linked account."""
+    """Member Create Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     dni_nie: str
     venue_id: int
 
 
 class MemberSchema(Schema):
-    """Member Schema."""
+    """Member Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     id: Optional[int] = None
     person_id: int
@@ -23,7 +31,11 @@ class MemberSchema(Schema):
 
 
 class MemberDetailOut(Schema):
-    """Member Detail Output Schema."""
+    """Member Detail Output Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     id: int
     venue_id: int
@@ -32,7 +44,11 @@ class MemberDetailOut(Schema):
 
 
 class MemberUpdateIn(Schema):
-    """Member Update Schema."""
+    """Member Update Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     dni_nie: Optional[str] = None
     first_name: Optional[str] = None
@@ -45,7 +61,11 @@ class MemberUpdateIn(Schema):
 
 
 class MemberListOut(Schema):
-    """Member List Output Schema."""
+    """Member List Output Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     id: int
     first_name: str = Field(..., alias="person.first_name")

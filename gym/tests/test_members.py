@@ -53,9 +53,7 @@ def valid_payload(venue, dni_nie="12345678Z"):
 @pytest.mark.django_db
 def test_create_member_valid(client, auth_headers, venue, person):
     """Reception creates the profile using the existing Person, not its own account."""
-    response = client.post(
-        "/members/", json=valid_payload(venue), headers=auth_headers
-    )
+    response = client.post("/members/", json=valid_payload(venue), headers=auth_headers)
     assert response.status_code == 201
     assert response.json()["venue_id"] == venue.id
     assert response.json()["person_id"] == person.id

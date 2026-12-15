@@ -5,6 +5,8 @@ from typing import Optional
 from django.db import IntegrityError, transaction
 from ninja import Router, Status
 from ninja.errors import HttpError
+
+# listados y filtros
 from ninja.pagination import paginate
 
 from api.models import Member, Person, Venue

@@ -1,61 +1,38 @@
 from datetime import date
 from typing import Optional
+
 from api.schemas.persons import PersonOut
 from ninja import Schema
 from pydantic import Field
 
 
 class MemberCreateIn(Schema):
-    """Member Create Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Register a member profile for an existing Person with a linked account."""
 
     dni_nie: str
-    first_name: str
-    last_name: str
-    date_of_birth: date
-    address: str = ""
-    email: str
     venue_id: int
-    phone: str = ""
 
 
 class MemberSchema(Schema):
-    """Member Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Member Schema."""
 
     id: Optional[int] = None
     person_id: int
     venue_id: int
-    user_id: Optional[int] = None
     status: bool = True
 
 
 class MemberDetailOut(Schema):
-    """Member Detail Output Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Member Detail Output Schema."""
 
     id: int
     venue_id: int
-    user_id: Optional[int] = None
     status: bool
     person: PersonOut
 
 
 class MemberUpdateIn(Schema):
-    """Member Update Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Member Update Schema."""
 
     dni_nie: Optional[str] = None
     first_name: Optional[str] = None
@@ -68,11 +45,7 @@ class MemberUpdateIn(Schema):
 
 
 class MemberListOut(Schema):
-    """Member List Output Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Member List Output Schema."""
 
     id: int
     first_name: str = Field(..., alias="person.first_name")

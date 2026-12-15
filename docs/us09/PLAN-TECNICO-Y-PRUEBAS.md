@@ -69,8 +69,8 @@ La ruta es una referencia inicial, no una declaración de que el contrato HTTP c
 **Propuesta para US-09, pendiente de contrastar:**
 
 - Método y ruta: `GET /members/{member_id}/contracts`.
-- Paginación: 10 registros por página, siguiendo el mecanismo que ya utilice el backend.
-- Orden: establecer un orden determinista para que la paginación no cambie arbitrariamente entre consultas. Se confirmará con los modelos y convenciones disponibles.
+- Paginación: reutilizar el patrón existente `@paginate` con los parámetros `limit` y `offset`. Para cumplir el tamaño previsto por US-09, la consulta deberá utilizar un límite de 10 registros y un desplazamiento inicial de 0; se comprobará cómo fijar el límite máximo en la configuración real del paginador.
+- Orden: establecer un orden determinista para que la paginación no cambie arbitrariamente entre consultas. El listado de socios en `develop` utiliza `.order_by("id")`; se tomará como patrón inicial y se confirmará con los modelos de contratación.
 - Identificador: validar `member_id` conforme al tipo real del identificador.
 - Parámetros de paginación: rechazar valores no válidos (por ejemplo, página menor que 1) con la respuesta de validación que aplique Django Ninja.
 - Autenticación: respetar la autenticación JWT configurada globalmente en la API.
@@ -100,7 +100,7 @@ No se presupone que US-09 necesite un servicio o repositorio propio. Se seguirá
 
 Se propone un esquema de salida específico para US-09, coherente con la separación de esquemas por recurso que ya existe en el backend. No se propone imponer un único JSON de respuesta para todos los recursos.
 
-**Ejemplo inicial para discutir y adaptar al paginador real (no es un contrato aprobado):**
+**Ejemplo inicial para discutir, alineado con la respuesta observada del paginador (no es un contrato aprobado):**
 
 ```json
 {
@@ -228,7 +228,8 @@ Los tests versionados de la funcionalidad definitiva deberán ejecutarse contra 
 - [ ] Preparar en el equipo local los fakes, mocks, fixtures y configuración temporal; verificar que quedan fuera de Git.
 - [ ] Contrastar modelos y relaciones cuando estén disponibles en la rama de trabajo o en `develop`.
 - [ ] Contrastar con el equipo el contrato HTTP propuesto: endpoint, parámetros, esquema de respuesta, fechas y errores.
-- [ ] Verificar la envoltura real de paginación de Django Ninja y adaptar el esquema de salida.
+- [x] Verificar en el listado de socios de `develop` la envoltura `items`/`count` y los parámetros `limit`/`offset`.
+- [ ] Comprobar cómo configurar en Django Ninja el límite máximo de 10 registros para US-09 y mantener el patrón de paginación existente.
 - [ ] Confirmar los tipos reales de los campos temporales y aplicar ISO 8601 con zona horaria solo a los campos fecha-hora.
 - [ ] Concretar el contrato HTTP de US-09 y registrar posteriormente los aspectos compartidos validados en Contratos de datos y API.
 - [ ] Implementar la consulta en la estructura existente del backend.

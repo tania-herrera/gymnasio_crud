@@ -19,7 +19,7 @@ def client():
 def auth_headers(db):
     """Authenticated receptionist account used to operate the member endpoint."""
     user = User.objects.create_user(username="receptionist", password="test-pass-123")
-    return { "Authorization": f"Bearer {_create_token(user.pk)}" }
+    return {"Authorization": f"Bearer {_create_token(user.pk)}"}
 
 
 @pytest.fixture

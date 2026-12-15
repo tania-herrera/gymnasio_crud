@@ -17,7 +17,14 @@ from api.validators import normalize_dni_nie
 
 
 # def _create_token(user_id: int) -> str:
-#     """Create token."""
+#     """Create token
+
+#     Args:
+#         user_id (int): User ID
+
+#     Returns:
+#         str: Token created
+#     """
 #     payload = {
 #         "user_id": user_id,
 #         "exp": datetime.now(timezone.utc) + timedelta(hours=24),
@@ -30,7 +37,19 @@ router = Router(tags=["Auth"])
 
 @router.post("/login", auth=None, response=TokenOut)
 def login(request, data: LoginIn):
-    """Authenticate an existing Django user."""
+    """Login for Users
+
+    Args:
+        request (object): Request for User login
+        request (_type_): _description_
+        data (LoginIn): Login Schema
+
+    Raises:
+        HttpError: HTTP error raised
+
+    Returns:
+        TokenOut: Token Schema generated
+    """
     user = authenticate(username=data.username, password=data.password)
     if not user:
         raise HttpError(401, "Invalid credentials")
@@ -39,11 +58,17 @@ def login(request, data: LoginIn):
 
 @router.post("/register", auth=None, response=TokenOut)
 def register(request, data: RegisterIn):
-    """Create a Django account and optionally create or link its Person record.
+    """Register a User and optionally create or link its Person record.
 
-    When a Person with the supplied DNI/NIE already exists without an account,
-    the new account is linked to that record. A Person already linked to another
-    account cannot be claimed by creating a second account.
+    Args:
+        request (object): Request for register a User
+        data (RegisterIn): Register Schema with optional personal data.
+
+    Raises:
+        HttpError: HTTP error raised
+
+    Returns:
+        TokenOut: Token Schema generated
     """
     if User.objects.filter(username=data.username).exists():
         raise HttpError(400, "Username already exists")

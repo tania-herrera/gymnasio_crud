@@ -16,7 +16,11 @@ class PersonRegistrationIn(Schema):
 
 
 class PersonOut(Schema):
-    """Person Output Schema."""
+    """Person Output Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     id: int
     dni_nie: str

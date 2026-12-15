@@ -4,8 +4,8 @@ import os
 
 from ninja import NinjaAPI
 
-from api.auth import JWTAuth, router as auth_router
-from api.schemas import HelloResponse
+from api.auth import JWTAuth
+from api.routers.auth import router as auth_router
 
 api = NinjaAPI(
     auth=JWTAuth(),
@@ -18,26 +18,5 @@ api = NinjaAPI(
 )
 
 api.add_router("/auth", auth_router, tags=["Authentication"])
-
-
-@api.get(
-    "/hello",
-    auth=None,
-    response=HelloResponse,
-    summary="I say Hello",
-    description="Show a tradicional Hello World message.",
-    tags=["Hello"],
-)
-def hello(request):
-    return {"message": "Hello, World!"}
-
-
-@api.get(
-    "/hello/{name}",
-    auth=None,
-    summary="I say Hello with your name",
-    description="Show a tradicional Hello World message with your name.",
-    tags=["Hello"],
-)
-def hello_name(request, name: str):
-    return {"message": f"Hello, {name}!"}
+api.add_router("/company", "api.routers.company.router")
+api.add_router("/venues", "api.routers.venue.router")

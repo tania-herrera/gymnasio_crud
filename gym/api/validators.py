@@ -7,7 +7,14 @@ from django.utils.translation import gettext_lazy as _
 
 
 def validate_spanish_cif_format(value):
-    """Validate the format of a Spanish CIF (Código de Identificación Fiscal)."""
+    """Validates the format of a Spanish CIF (Código de Identificación Fiscal).
+
+    Args:
+        value (str): Value to be validated.
+
+    Raises:
+        ValidationError: Message indicating that the value is not a valid Spanish CIF.
+    """
     value = value.replace(" ", "").replace("-", "").upper()
 
     if not re.fullmatch(r"[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]", value):

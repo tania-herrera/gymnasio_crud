@@ -3,7 +3,15 @@
 > **Estado:** documento de trabajo inicial; no es una especificación aprobada ni evidencia de implementación.
 > **Historia:** [Issue #24 · Consultar el estado de las cuotas de un socio](https://github.com/tania-herrera/gymnasio_crud/issues/24)
 > **Rama:** `feat/US-09-consultar-contrataciones`
-> **Base de la rama:** `develop`, commit `18457fa68f21686ed94cb2ebef8d934ae462cc7b` (consulta del 15/12/2026).
+> **Base de la rama:** `develop`, commit `18457fa68f21686ed94cb2ebef8d934ae462cc7b` (consulta del 15/12/2026).  
+> **Entorno local de trabajo:** Ubuntu (Linux), terminal Bash. Los comandos de trabajo deben expresarse para Bash/Ubuntu, no PowerShell.
+
+## Entorno de trabajo
+
+- **Sistema operativo local:** Ubuntu (Linux).
+- **Terminal/shell:** Bash.
+- Las instrucciones y comandos locales de este plan deben utilizar sintaxis Bash/Ubuntu. No asumir PowerShell.
+- Este dato describe el equipo de trabajo; no determina el sistema operativo de los contenedores ni el entorno de CI. Las versiones concretas de herramientas se anotarán solo después de verificarlas.
 
 ## 1. Objetivo
 

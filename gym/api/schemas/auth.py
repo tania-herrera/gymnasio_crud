@@ -8,18 +8,21 @@ from api.schemas.persons import PersonRegistrationIn
 
 
 class LoginIn(Schema):
-    """Login Schema."""
+    """Login Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     username: str
     password: str
 
 
 class RegisterIn(Schema):
-    """Register Schema.
+    """Register Schema
 
-    The optional person object creates or links the personal record associated
-    with the new Django account. Credentials remain in this authentication flow,
-    not in the member registration payload.
+    Args:
+        Schema (object): Parent class for all schemas.
     """
 
     username: str
@@ -29,7 +32,11 @@ class RegisterIn(Schema):
 
 
 class TokenOut(Schema):
-    """Token Schema."""
+    """Token Schema
+
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
 
     access_token: str
     token_type: str = "bearer"

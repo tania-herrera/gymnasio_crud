@@ -35,6 +35,7 @@ class MemberSchema(Schema):
     user_id: Optional[int] = None
     status: bool = True
 
+
 class MemberDetailOut(Schema):
     """Member Detail Output Schema
 

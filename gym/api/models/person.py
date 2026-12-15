@@ -1,5 +1,5 @@
-from django.conf import settings
 from django.db import models
+
 
 class Person(models.Model):
     dni_nie = models.CharField(max_length=20, unique=True)

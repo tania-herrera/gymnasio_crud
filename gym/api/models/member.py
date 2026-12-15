@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 
+
 class Member(models.Model):
     person = models.OneToOneField("api.Person", on_delete=models.PROTECT)
     venue = models.ForeignKey("api.Venue", on_delete=models.PROTECT)

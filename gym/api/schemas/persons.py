@@ -2,7 +2,7 @@ from datetime import date
 from typing import Optional
 
 from ninja import Schema
-from pydantic import Field
+
 
 class PersonOut(Schema):
     """Person Output Schema

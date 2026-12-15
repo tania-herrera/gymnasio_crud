@@ -58,23 +58,35 @@ La rama `feat/us-08-register-payment` existe, pero no está integrada en `develo
 
 ## 5. Diseño técnico inicial
 
-### 5.1. Operación
+### 5.1. Operación y contrato HTTP
 
 La matriz de Contratos de datos y API recoge como punto de partida:
 
 `GET /members/{member_id}/contracts`
 
-La Issue #24 establece que durante el desarrollo se debe concretar y documentar el endpoint definitivo. Antes de darlo por cerrado se contrastarán en Contratos de datos y API y Diseño técnico:
+La ruta es una referencia inicial, no una declaración de que el contrato HTTP completo esté aprobado. La persona responsable de US-09 concretará durante la historia el método, la ruta, los parámetros, la validación, la respuesta y los errores, siguiendo las convenciones que estén realmente integradas en `develop`.
 
-- ruta y método definitivos;
-- parámetros de paginación;
-- orden de los resultados;
-- estructura de la respuesta;
-- validación del identificador y de los parámetros;
-- autenticación y permisos;
-- códigos y estructura de error.
+**Propuesta para US-09, pendiente de contrastar:**
 
-La ruta anterior es una referencia de partida, no una declaración de que el contrato HTTP completo esté aprobado.
+- Método y ruta: `GET /members/{member_id}/contracts`.
+- Paginación: 10 registros por página, siguiendo el mecanismo que ya utilice el backend.
+- Orden: establecer un orden determinista para que la paginación no cambie arbitrariamente entre consultas. Se confirmará con los modelos y convenciones disponibles.
+- Identificador: validar `member_id` conforme al tipo real del identificador.
+- Parámetros de paginación: rechazar valores no válidos (por ejemplo, página menor que 1) con la respuesta de validación que aplique Django Ninja.
+- Autenticación: respetar la autenticación JWT configurada globalmente en la API.
+- Permisos adicionales: no inventar un 403 ni una regla de rol. Solo se documentarán si el backend o un acuerdo funcional establece permisos específicos para esta operación.
+
+**Códigos HTTP propuestos, sujetos a comprobación con el comportamiento real del backend:**
+
+| Código | Situación |
+|---|---|
+| 200 | Consulta correcta, tanto si hay contrataciones como si la colección está vacía. |
+| 401 | Falta autenticación válida, conforme a la configuración JWT. |
+| 404 | El socio solicitado no existe. |
+| 422 | El identificador o los parámetros no superan la validación de entrada de Django Ninja. |
+| 403 | Solo si se define e implementa una restricción de permisos específica para esta operación. |
+
+No se añadirá un código por anticipado si la convención integrada del backend resuelve el caso de otra manera. Los errores deberán mantener el formato que utilicen las rutas existentes.
 
 ### 5.2. Consulta y composición de datos
 
@@ -82,13 +94,75 @@ La consulta tendrá que relacionar socio, contratación, plan, pago e historial 
 
 Se revisará la consulta ORM para evitar consultas repetidas innecesarias y duplicación de contrataciones por relaciones de uno-a-muchos. La técnica concreta (por ejemplo, `select_related`, `prefetch_related`, subconsultas o composición en Python) se elegirá después de inspeccionar los modelos reales y medir la consulta; no se impone aquí una arquitectura adicional.
 
-No se presupone que US-09 necesite un servicio o repositorio propio. Se seguirá la organización del backend y Diseño técnico, evitando capas sin responsabilidad real.
+No se presupone que US-09 necesite un servicio o repositorio propio. Se seguirá la organización observada en el código integrado en `develop` y en los PR revisados que correspondan a dependencias de esta historia. Un PR abierto puede aportar una referencia de implementación, pero no se tratará como funcionalidad integrada ni como convención definitiva hasta comprobar su estado y contenido.
 
 ### 5.3. Forma de la respuesta
 
-La respuesta debe permitir identificar la contratación y consultar el plan, sus fechas, el estado actual y los datos del pago; si está cancelada, debe incluir la fecha y observación del evento de cancelación.
+Se propone un esquema de salida específico para US-09, coherente con la separación de esquemas por recurso que ya existe en el backend. No se propone imponer un único JSON de respuesta para todos los recursos.
 
-No se fija todavía un JSON definitivo: debe contrastarse con el contrato HTTP compartido y los esquemas existentes antes de implementarlo.
+**Ejemplo inicial para discutir y adaptar al paginador real (no es un contrato aprobado):**
+
+```json
+{
+  "items": [
+    {
+      "id": 25,
+      "plan": {
+        "id": 2,
+        "name": "Plan trimestral",
+        "duration": 3,
+        "price": "120.00"
+      },
+      "formalization_date": "2026-12-10T10:30:00Z",
+      "start_date": "2026-12-10T10:30:00Z",
+      "end_date": "2027-03-10T10:30:00Z",
+      "current_status": "active",
+      "payment": {
+        "id": 18,
+        "amount": "120.00",
+        "payment_date": "2026-12-10T10:30:00Z"
+      },
+      "cancellation": null
+    }
+  ],
+  "count": 1
+}
+```
+
+El ejemplo sirve para discutir los campos y su anidación. Antes de implementarlo se comprobará qué metadatos devuelve el paginador configurado en Django Ninja y se ajustará la envoltura a esa respuesta real, sin crear una segunda convención de paginación.
+
+Criterios de los campos:
+
+- `formalization_date` se obtiene de `PAYMENT.payment_date` cuando existe el pago confirmado. No representa una fecha independiente almacenada en `CONTRACT`.
+- `start_date` y `end_date` proceden de `CONTRACT`.
+- `current_status` procede del último evento de `CONTRACT_STATUS_HISTORY`.
+- `payment` representa el pago asociado, con los campos permitidos por el contrato. Su nulabilidad debe respetar las invariantes de formalización de CT-03 y CT-04; no se debe asumir que una contratación persistida sin pago sea un caso válido.
+- `cancellation` será `null` si no existe evento de cancelación. Si existe, incluirá los datos disponibles del evento `cancelled`, por ejemplo `changed_at` y `observation`.
+
+**Formato temporal propuesto:** utilizar ISO 8601. Para campos cuyo tipo real sea fecha-hora, serializar con hora y zona horaria, por ejemplo `2026-12-10T10:30:00Z`. Para campos cuyo tipo sea únicamente fecha, conservar el formato de fecha `YYYY-MM-DD`; no añadir una hora artificial. Confirmar los tipos en los modelos reales antes de cerrar los esquemas.
+
+### 5.4. Validaciones, errores y permisos
+
+La implementación deberá validar el identificador del socio y los parámetros de consulta antes de ejecutar la composición de datos. Se utilizará la validación de Django Ninja/Pydantic y el manejo de errores ya presente en los routers integrados.
+
+Como mínimo se comprobará:
+
+- identificador con formato y tipo válidos;
+- socio inexistente;
+- número de página válido;
+- tamaño de página conforme al límite de 10;
+- autenticación JWT;
+- permisos adicionales únicamente si existe una regla definida para este endpoint.
+
+Los códigos de la tabla anterior son una propuesta de trabajo. Se verificarán mediante pruebas contra el comportamiento real del backend y se ajustarán si las convenciones integradas establecen otra respuesta.
+
+### 5.5. Solo lectura e idempotencia
+
+US-09 es una consulta. No debe crear, actualizar ni eliminar contrataciones, pagos o eventos de historial; tampoco debe provocar transiciones de estado.
+
+La idempotencia de esta operación GET se entiende como ausencia de efectos secundarios: repetir la misma consulta no modifica el estado del sistema. Si los datos de origen no cambian, las respuestas deben ser equivalentes. No se necesita una clave de idempotencia para esta lectura.
+
+La verificación incluirá comparar los registros relevantes antes y después de la consulta y comprobar que no aparecen nuevos pagos ni eventos en `CONTRACT_STATUS_HISTORY`.
 
 ## 6. Matriz de pruebas prevista
 
@@ -107,7 +181,14 @@ No se fija todavía un JSON definitivo: debe contrastarse con el contrato HTTP c
 | T09-11 | Pago asociado | Devuelve el pago único y su fecha e importe, cuando exista. |
 | T09-12 | Repetición de la misma consulta | Devuelve información equivalente sin escrituras ni efectos secundarios. |
 | T09-13 | Solo lectura | Los registros y conteos de las entidades consultadas permanecen sin cambios. |
-| T09-14 | Autenticación | Respeta la configuración de autenticación y permisos acordada para el endpoint. |
+| T09-14 | Autenticación | Sin credenciales válidas devuelve el código establecido por la configuración JWT (actualmente 401 en las rutas revisadas). |
+| T09-15 | Respuesta de paginación | La envoltura y sus metadatos coinciden con el paginador real de Django Ninja y permiten recorrer las páginas. |
+| T09-16 | Orden estable | Los resultados mantienen un orden determinista al recorrer páginas sin cambios en los datos. |
+| T09-17 | Formato temporal | Los campos fecha-hora se serializan en ISO 8601 con zona horaria; los campos Date conservan solo fecha. |
+| T09-18 | Fecha de formalización | `formalization_date` coincide con `PAYMENT.payment_date` del pago confirmado asociado; no se deriva de un campo inexistente en `CONTRACT`. |
+| T09-19 | Validación de paginación | Los valores inválidos reciben la respuesta de validación coherente con Django Ninja. |
+| T09-20 | Repetición y solo lectura | Repetir el GET no modifica contrataciones, pagos ni historial de estados. |
+| T09-21 | Permisos específicos (si aplican) | Si se define una regla de autorización adicional, se prueba el rechazo correspondiente; si no existe, no se inventa un escenario 403. |
 
 Los escenarios no sustituyen los criterios de aceptación de la Issue. Cualquier ajuste funcional deberá coordinarse con las fuentes responsables.
 
@@ -146,7 +227,10 @@ Los tests versionados de la funcionalidad definitiva deberán ejecutarse contra 
 - [ ] Revisar el material local de pruebas de US-08 y seleccionar qué patrón auxiliar se puede adaptar.
 - [ ] Preparar en el equipo local los fakes, mocks, fixtures y configuración temporal; verificar que quedan fuera de Git.
 - [ ] Contrastar modelos y relaciones cuando estén disponibles en la rama de trabajo o en `develop`.
-- [ ] Concretar el contrato HTTP con las fuentes documentales responsables.
+- [ ] Contrastar con el equipo el contrato HTTP propuesto: endpoint, parámetros, esquema de respuesta, fechas y errores.
+- [ ] Verificar la envoltura real de paginación de Django Ninja y adaptar el esquema de salida.
+- [ ] Confirmar los tipos reales de los campos temporales y aplicar ISO 8601 con zona horaria solo a los campos fecha-hora.
+- [ ] Concretar el contrato HTTP de US-09 y registrar posteriormente los aspectos compartidos validados en Contratos de datos y API.
 - [ ] Implementar la consulta en la estructura existente del backend.
 - [ ] Ejecutar pruebas unitarias, ORM y API que correspondan.
 - [ ] Verificar solo lectura, paginación e idempotencia.

@@ -39,41 +39,68 @@ class FakePaymentModel:
     objects = FakeManager()
 
 
-@pytest.fixture(autouse=True)
-def reset_manager():
+@pytest.fixture
+def fake_payment_model():
+    """Return an isolated model double with a fresh manager for each test."""
     FakePaymentModel.objects = FakeManager()
+    return FakePaymentModel
 
 
-def test_gets_payment_by_unique_contract_id():
-    store = DjangoPaymentStore(FakePaymentModel)
+@pytest.fixture
+def contract_factory():
+    """Build a lightweight contract with a persisted identifier."""
+
+    def create_contract(*, contract_id=15):
+        return SimpleNamespace(pk=contract_id)
+
+    return create_contract
+
+
+def test_gets_payment_by_unique_contract_id(fake_payment_model):
+    store = DjangoPaymentStore(fake_payment_model)
 
     result = store.get_by_contract_id(15)
 
     assert result is None
-    assert FakePaymentModel.objects.lookup_calls == [{"contract_id": 15}]
+    assert fake_payment_model.objects.lookup_calls == [{"contract_id": 15}]
 
 
-def test_creates_payment_using_contract_id_as_natural_key():
-    contract = SimpleNamespace(pk=15)
-    store = DjangoPaymentStore(FakePaymentModel)
+def test_creates_payment_using_contract_id_as_natural_key(
+    fake_payment_model, contract_factory
+):
+    contract = contract_factory()
+    payment_date = object()
+    amount = Decimal("120.00")
+    store = DjangoPaymentStore(fake_payment_model)
 
     result = store.create(
         contract=contract,
-        amount=Decimal("120.00"),
-        payment_date=object(),
+        amount=amount,
+        payment_date=payment_date,
     )
 
-    assert result.contract_id == 15
+    assert result.contract_id == contract.pk
     assert result.contract is contract
-    assert result.amount == Decimal("120.00")
-    assert FakePaymentModel.objects.create_calls[0][0] == 15
+    assert result.amount == amount
+    assert result.payment_date is payment_date
+    assert fake_payment_model.objects.create_calls == [
+        (
+            contract.pk,
+            {
+                "contract": contract,
+                "amount": amount,
+                "payment_date": payment_date,
+            },
+        )
+    ]
 
 
-def test_duplicate_contract_payment_raises_specific_repository_error():
-    contract = SimpleNamespace(pk=15)
-    manager = FakePaymentModel.objects
-    manager.payment = SimpleNamespace(contract_id=15)
-    store = DjangoPaymentStore(FakePaymentModel)
+def test_duplicate_contract_payment_raises_specific_repository_error(
+    fake_payment_model, contract_factory
+):
+    contract = contract_factory()
+    fake_payment_model.objects.payment = SimpleNamespace(contract_id=contract.pk)
+    store = DjangoPaymentStore(fake_payment_model)
 
     with pytest.raises(DuplicatePaymentError):
         store.create(

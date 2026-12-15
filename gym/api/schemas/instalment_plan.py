@@ -1,39 +1,10 @@
-"""Pydantic schemas for the Gym REST API."""
+"""Schemas for InstalmentPlan endpoints (US-02 / CT-02)."""
 
 from decimal import Decimal
 from typing import Literal
 
 from ninja import Schema
 from pydantic import Field, field_validator
-
-
-class LoginIn(Schema):
-    """Input schema for user login."""
-
-    username: str
-    password: str
-
-
-class RegisterIn(Schema):
-    """Input schema for user registration."""
-
-    username: str
-    email: str
-    password: str
-
-
-class TokenOut(Schema):
-    """Output schema for JWT access token."""
-
-    access_token: str
-    token_type: str = "bearer"
-
-
-class HelloResponse(Schema):
-    """Output schema for hello endpoint."""
-
-    message: str
-
 
 PaymentFrequencyLiteral = Literal["monthly", "one_time"]
 

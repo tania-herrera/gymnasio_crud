@@ -1,4 +1,4 @@
-"""Database models for the Gym REST API."""
+"""InstalmentPlan model for the gym API (US-02 / CT-02)."""
 
 from decimal import Decimal
 
@@ -7,7 +7,7 @@ from django.db import models
 
 
 class InstalmentPlan(models.Model):
-    """Subscription pricing plan offered by the gym (US-02 / CT-02)."""
+    """Subscription pricing plan offered by the gym."""
 
     class PaymentFrequency(models.TextChoices):
         MONTHLY = "monthly", "Monthly payment"

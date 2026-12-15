@@ -5,8 +5,8 @@ from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
-from .models import InstalmentPlan
-from .schemas import (
+from api.models import InstalmentPlan
+from api.schemas.instalment_plan import (
     ErrorResponse,
     InstalmentPlanIn,
     InstalmentPlanOut,
@@ -14,7 +14,7 @@ from .schemas import (
     InstalmentPlanUpdate,
 )
 
-router = Router()
+router = Router(tags=["Instalment Plans"])
 
 
 @router.post(

@@ -28,6 +28,16 @@ def restore_member_accounts(apps, schema_editor):
     Person = apps.get_model("api", "Person")
     database = schema_editor.connection.alias
 
+    people_without_member = Person.objects.using(database).filter(
+        user__isnull=False,
+        member__isnull=True,
+    )
+    if people_without_member.exists():
+        raise RuntimeError(
+            "Cannot reverse this migration without losing account links: "
+            "some Person records with Django accounts do not have a Member profile."
+        )
+
     for member in Member.objects.using(database).all().iterator():
         person = Person.objects.using(database).get(pk=member.person_id)
         if person.user_id is not None:

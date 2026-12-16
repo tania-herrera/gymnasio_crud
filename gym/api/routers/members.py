@@ -8,6 +8,7 @@ from ninja.errors import HttpError
 
 # listados y filtros
 from ninja.pagination import paginate
+
 from api.models import Member, Person, Venue
 from api.schemas.members import (
     MemberCreateIn,
@@ -16,44 +17,60 @@ from api.schemas.members import (
     MemberSchema,
     MemberUpdateIn,
 )
+from api.validators import normalize_dni_nie
 
 
 router = Router()
 
 
-def normalize_dni_nie(value: str) -> str:
-    """Remove spaces and hyphens and use uppercase."""
-    return value.replace(" ", "").replace("-", "").upper()
-
-
 @router.post(
     "/",
-    response={201: MemberSchema},
+    response={200: MemberSchema, 201: MemberSchema},
     summary="Register a member",
-    description="Create a Person and its Member profile.",
+    description=(
+        "Create a Member profile for an existing Person linked to a Django account."
+    ),
 )
 def create_member(request, payload: MemberCreateIn):
     if not Venue.objects.filter(id=payload.venue_id).exists():
         raise HttpError(400, "Venue does not exist")
 
     dni_nie = normalize_dni_nie(payload.dni_nie)
-    if Person.objects.filter(dni_nie=dni_nie).exists():
-        raise HttpError(409, "A person with this DNI/NIE already exists")
 
     try:
         with transaction.atomic():
-            person = Person.objects.create(
-                dni_nie=dni_nie,
-                first_name=payload.first_name,
-                last_name=payload.last_name,
-                date_of_birth=payload.date_of_birth,
-                address=payload.address,
-                email=payload.email,
-                phone=payload.phone,
+            try:
+                person = Person.objects.select_for_update().get(dni_nie=dni_nie)
+            except Person.DoesNotExist:
+                raise HttpError(
+                    404,
+                    "Person not found. Complete account and personal registration first.",
+                )
+
+            if person.user_id is None:
+                raise HttpError(
+                    409,
+                    "Person must be linked to a Django account before member registration.",
+                )
+
+            existing = Member.objects.filter(person=person).first()
+            if existing is not None:
+                if existing.venue_id == payload.venue_id:
+                    return Status(200, existing)
+                raise HttpError(
+                    409,
+                    "This person already has a member profile for another venue.",
+                )
+
+            member = Member.objects.create(
+                person=person,
+                venue_id=payload.venue_id,
             )
-            member = Member.objects.create(person=person, venue_id=payload.venue_id)
     except IntegrityError:
-        raise HttpError(409, "A person with this DNI/NIE already exists")
+        existing = Member.objects.filter(person__dni_nie=dni_nie).first()
+        if existing is not None and existing.venue_id == payload.venue_id:
+            return Status(200, existing)
+        raise HttpError(409, "A member profile already exists for this person.")
 
     return Status(201, member)
 

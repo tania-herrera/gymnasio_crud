@@ -35,13 +35,3 @@ class TokenOut(Schema):
 
     access_token: str
     token_type: str = "bearer"
-
-
-class HelloResponse(Schema):
-    """Hello Response Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
-
-    message: str

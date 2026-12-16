@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "debug_toolbar",
     "ninja",
+    "phonenumber_field",
     "api",
 ]
 
@@ -73,7 +74,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "gym" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -134,7 +135,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = "es"
+LANGUAGE_CODE = "es"  # Default language (optional)
 
 TIME_ZONE = "Europe/Madrid"
 
@@ -147,6 +148,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+STATICFILES_DIRS = [BASE_DIR / "assets"]
 
 
 # Email
@@ -164,3 +166,16 @@ MAILERS = {
 INTERNAL_IPS = [
     "127.0.0.1",
 ]
+
+# https://docs.djangoproject.com/en/6.1/ref/settings/#std:setting-USE_L10N
+LOCALE_PATHS = [
+    os.path.join(BASE_DIR, "locale"),  # Directory where translations will be stored
+]
+
+LANGUAGES = [
+    ("en", "English"),
+    ("es", "Spanish"),
+]
+USE_I18N = True  # Enable internationalization
+USE_L10N = True  # Use localized formatting of data
+USE_TZ = True  # Enable timezone support

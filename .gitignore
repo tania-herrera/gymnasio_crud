@@ -21,6 +21,9 @@ logs/*.log
 # Django collected static files
 staticfiles/
 
+# i18n compiled message files
+*.mo
+
 # Environment secrets
 .env
 

@@ -130,7 +130,7 @@ def test_update_member(client, auth_headers, member):
 
 
 def test_deactivate_member(client, auth_headers, member):
-    """PATCH /members/{id}/deactivate sets member status and user is_active to False."""
+    """PATCH /members/{id}/deactivate sets member status to False without disabling user."""
     response = client.patch(f"/members/{member.pk}/deactivate", headers=auth_headers)
     assert response.status_code == 200
     data = response.json()
@@ -139,7 +139,7 @@ def test_deactivate_member(client, auth_headers, member):
     member.refresh_from_db()
     member.user.refresh_from_db()
     assert member.status is False
-    assert member.user.is_active is False
+    assert member.user.is_active is True
 
     # Idempotent second call
     second_response = client.patch(

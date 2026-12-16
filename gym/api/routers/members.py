@@ -152,15 +152,9 @@ def list_members(
 )
 @transaction.atomic
 def deactivate_member(request, member_id: int):
-    member = get_object_or_404(
-        Member.objects.select_related("person", "user"), id=member_id
-    )
+    member = get_object_or_404(Member.objects.select_related("person"), id=member_id)
     if member.status:
         member.status = False
         member.save(update_fields=["status"])
-
-    if member.user is not None and member.user.is_active:
-        member.user.is_active = False
-        member.user.save(update_fields=["is_active"])
 
     return Status(200, member)

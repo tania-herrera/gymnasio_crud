@@ -9,7 +9,6 @@ from ninja import NinjaAPI
 from api.auth import JWTAuth
 from api.routers.auth import router as auth_router
 
-
 api = NinjaAPI(
     auth=JWTAuth(),
     title=os.getenv("PROJECT_NAME", "Gym REST API"),

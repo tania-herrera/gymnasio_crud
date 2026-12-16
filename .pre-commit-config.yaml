@@ -54,6 +54,8 @@ repos:
           gym/tests/test_contract_status.py
           gym/tests/test_config.py
           gym/tests/test_instalment_plans.py
+          gym/tests/test_company.py
+          gym/tests/test_config.py
           gym/tests/test_members.py
           gym/tests/test_venue.py
         language: system

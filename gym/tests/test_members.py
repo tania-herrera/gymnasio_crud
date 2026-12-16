@@ -2,6 +2,7 @@
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from ninja.testing import TestClient
 
 from api.api import api
@@ -16,7 +17,8 @@ def client():
 
 @pytest.fixture
 def auth_headers(db):
-    user = User.objects.create_user(username="tester", password="test-pass-123")
+    """Authenticated receptionist account used to operate the member endpoint."""
+    user = User.objects.create_user(username="receptionist", password="test-pass-123")
     return {"Authorization": f"Bearer {_create_token(user.pk)}"}
 
 
@@ -26,89 +28,155 @@ def venue(db):
     return Venue.objects.create(company_id=company, name="Main Venue")
 
 
-def valid_payload(venue):
-    return {
-        "dni_nie": "12345678Z",
-        "first_name": "Ana",
-        "last_name": "Garcia",
-        "date_of_birth": "1995-05-12",
-        "email": "ana@example.com",
-        "venue_id": venue.id,
-    }
+@pytest.fixture
+def person(db):
+    """A person whose own Django account already exists."""
+    user = User.objects.create_user(
+        username="member-account",
+        email="ana@example.com",
+        password="member-pass-123",
+    )
+    return Person.objects.create(
+        user=user,
+        dni_nie="12345678Z",
+        first_name="Ana",
+        last_name="Garcia",
+        date_of_birth="1995-05-12",
+        email="ana@example.com",
+    )
+
+
+def valid_payload(venue, dni_nie="12345678Z"):
+    return {"dni_nie": dni_nie, "venue_id": venue.id}
 
 
 @pytest.mark.django_db
-def test_create_member_valid(client, auth_headers, venue):
-    """A valid request creates a Person and its Member and returns 201."""
+def test_create_member_valid(client, auth_headers, venue, person):
+    """Reception creates the profile using the existing Person, not its own account."""
     response = client.post("/members/", json=valid_payload(venue), headers=auth_headers)
     assert response.status_code == 201
     assert response.json()["venue_id"] == venue.id
+    assert response.json()["person_id"] == person.id
+    assert "user_id" not in response.json()
     assert Person.objects.count() == 1
     assert Member.objects.count() == 1
-    assert Member.objects.get().person.dni_nie == "12345678Z"
+    member = Member.objects.get()
+    assert member.person.user.username == "member-account"
+    assert member.person.user.username != "receptionist"
 
 
 @pytest.mark.django_db
-def test_create_member_without_token(client, venue):
+def test_create_member_without_token(client, venue, person):
     """Without a token the endpoint is not accessible."""
     response = client.post("/members/", json=valid_payload(venue))
     assert response.status_code == 401
 
 
 @pytest.mark.django_db
-def test_create_member_missing_field(client, auth_headers, venue):
-    """A required field is missing: the request is rejected."""
-    payload = valid_payload(venue)
-    del payload["first_name"]
+def test_create_member_missing_dni_nie(client, auth_headers, venue, person):
+    """A missing DNI/NIE is rejected by request validation."""
+    payload = {"venue_id": venue.id}
     response = client.post("/members/", json=payload, headers=auth_headers)
     assert response.status_code == 422
     assert Member.objects.count() == 0
 
 
 @pytest.mark.django_db
-def test_create_member_invalid_date(client, auth_headers, venue):
-    """An invalid date of birth is rejected."""
-    payload = valid_payload(venue)
-    payload["date_of_birth"] = "not-a-date"
-    response = client.post("/members/", json=payload, headers=auth_headers)
-    assert response.status_code == 422
-    assert Member.objects.count() == 0
-
-
-@pytest.mark.django_db
-def test_create_member_venue_not_found(client, auth_headers, venue):
+def test_create_member_venue_not_found(client, auth_headers, person):
     """A venue that does not exist is rejected and nothing is created."""
-    payload = valid_payload(venue)
-    payload["venue_id"] = 9999
-    response = client.post("/members/", json=payload, headers=auth_headers)
+    response = client.post(
+        "/members/",
+        json={"dni_nie": person.dni_nie, "venue_id": 9999},
+        headers=auth_headers,
+    )
     assert response.status_code == 400
-    assert Person.objects.count() == 0
+    assert Person.objects.count() == 1
     assert Member.objects.count() == 0
 
 
 @pytest.mark.django_db
-def test_create_member_duplicate_dni(client, auth_headers, venue):
-    """The same DNI/NIE cannot be registered twice."""
-    client.post("/members/", json=valid_payload(venue), headers=auth_headers)
-    response = client.post("/members/", json=valid_payload(venue), headers=auth_headers)
+def test_create_member_person_not_found(client, auth_headers, venue):
+    """A member cannot be created until its Person has been registered."""
+    response = client.post(
+        "/members/",
+        json=valid_payload(venue, dni_nie="87654321X"),
+        headers=auth_headers,
+    )
+    assert response.status_code == 404
+    assert Member.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_create_member_person_without_account(client, auth_headers, venue, db):
+    """A Person without an account cannot receive a Member profile."""
+    person = Person.objects.create(
+        dni_nie="87654321X",
+        first_name="Luis",
+        last_name="Perez",
+        date_of_birth="1990-01-01",
+        email="luis@example.com",
+    )
+    response = client.post(
+        "/members/",
+        json=valid_payload(venue, dni_nie=person.dni_nie),
+        headers=auth_headers,
+    )
     assert response.status_code == 409
+    assert Member.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_create_member_retry_is_idempotent(client, auth_headers, venue, person):
+    """Repeating the same member registration returns the existing profile."""
+    first = client.post("/members/", json=valid_payload(venue), headers=auth_headers)
+    second = client.post("/members/", json=valid_payload(venue), headers=auth_headers)
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert first.json()["id"] == second.json()["id"]
     assert Member.objects.count() == 1
 
 
 @pytest.mark.django_db
-def test_create_member_duplicate_dni_normalized(client, auth_headers, venue):
-    """The DNI/NIE is normalized before checking duplicates."""
-    client.post("/members/", json=valid_payload(venue), headers=auth_headers)
-    payload = valid_payload(venue)
-    payload["dni_nie"] = "1234 5678-z"
-    response = client.post("/members/", json=payload, headers=auth_headers)
+def test_create_member_normalized_dni_retry_is_idempotent(
+    client, auth_headers, venue, person
+):
+    """Different formatting of the same DNI/NIE resolves to the same Person."""
+    first = client.post("/members/", json=valid_payload(venue), headers=auth_headers)
+    second = client.post(
+        "/members/",
+        json=valid_payload(venue, dni_nie="1234 5678-z"),
+        headers=auth_headers,
+    )
+    assert first.status_code == 201
+    assert second.status_code == 200
+    assert first.json()["id"] == second.json()["id"]
+    assert Member.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_create_member_existing_profile_other_venue_conflicts(
+    client, auth_headers, venue, member
+):
+    other_company = Company.objects.create(name="Other Company", tax_id="B87654321")
+    other_venue = Venue.objects.create(company_id=other_company, name="Other Venue")
+    response = client.post(
+        "/members/",
+        json=valid_payload(venue=other_venue, dni_nie=member.person.dni_nie),
+        headers=auth_headers,
+    )
     assert response.status_code == 409
     assert Member.objects.count() == 1
 
 
 @pytest.fixture
-def member(venue):
+def member(venue, db):
+    user = User.objects.create_user(
+        username="existing-member-account",
+        email="ana@example.com",
+        password="member-pass-123",
+    )
     person = Person.objects.create(
+        user=user,
         dni_nie="12345678Z",
         first_name="Ana",
         last_name="Garcia",
@@ -127,6 +195,7 @@ def test_get_member(client, auth_headers, member):
     assert data["id"] == member.id
     assert data["person"]["dni_nie"] == "12345678Z"
     assert data["person"]["first_name"] == "Ana"
+    assert "user_id" not in data
 
 
 @pytest.mark.django_db
@@ -188,7 +257,13 @@ def test_update_member_venue_not_found(client, auth_headers, member):
 @pytest.mark.django_db
 def test_update_member_duplicate_dni(client, auth_headers, member, venue):
     """The DNI/NIE of another member cannot be used."""
+    other_user = User.objects.create_user(
+        username="other-member-account",
+        email="luis@example.com",
+        password="member-pass-123",
+    )
     other = Person.objects.create(
+        user=other_user,
         dni_nie="87654321X",
         first_name="Luis",
         last_name="Perez",
@@ -197,7 +272,9 @@ def test_update_member_duplicate_dni(client, auth_headers, member, venue):
     )
     Member.objects.create(person=other, venue=venue)
     response = client.patch(
-        f"/members/{member.id}", json={"dni_nie": "87654321X"}, headers=auth_headers
+        f"/members/{member.id}",
+        json={"dni_nie": "87654321X"},
+        headers=auth_headers,
     )
     assert response.status_code == 409
 
@@ -206,13 +283,21 @@ def test_update_member_duplicate_dni(client, auth_headers, member, venue):
 def test_update_member_same_dni_is_allowed(client, auth_headers, member):
     """Sending its own DNI/NIE is not a duplicate."""
     response = client.patch(
-        f"/members/{member.id}", json={"dni_nie": "12345678Z"}, headers=auth_headers
+        f"/members/{member.id}",
+        json={"dni_nie": "12345678Z"},
+        headers=auth_headers,
     )
     assert response.status_code == 200
 
 
 def create_member_with_dni(venue, dni, first_name, status=True):
+    user = User.objects.create_user(
+        username=f"member-{dni.lower()}",
+        email=f"{dni}@example.com",
+        password="member-pass-123",
+    )
     person = Person.objects.create(
+        user=user,
         dni_nie=dni,
         first_name=first_name,
         last_name="Test",
@@ -220,6 +305,28 @@ def create_member_with_dni(venue, dni, first_name, status=True):
         email=f"{dni}@example.com",
     )
     return Member.objects.create(person=person, venue=venue, status=status)
+
+
+@pytest.mark.django_db
+def test_member_model_requires_account(venue, db):
+    """The model prevents a Member from being saved without a linked account."""
+    person = Person.objects.create(
+        dni_nie="87654321X",
+        first_name="Luis",
+        last_name="Perez",
+        date_of_birth="1990-01-01",
+        email="luis@example.com",
+    )
+    with pytest.raises(ValidationError):
+        Member.objects.create(person=person, venue=venue)
+
+
+@pytest.mark.django_db
+def test_person_cannot_be_unlinked_after_member_exists(member):
+    """A Member cannot be left without an account by clearing Person.user."""
+    member.person.user = None
+    with pytest.raises(ValidationError):
+        member.person.save()
 
 
 @pytest.mark.django_db

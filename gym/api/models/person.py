@@ -1,7 +1,27 @@
+"""Person Model for the gym API."""
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
 class Person(models.Model):
+    """Class representing a person.
+
+    Args:
+        models (object): Models class from Django ORM.
+
+    Returns:
+        models.Model: Person instance.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,  # evita eliminar la cuenta asociada a una persona
+        null=True,
+        blank=True,  # una persona sin acceso al sistema puede no tener cuenta
+        related_name="person",
+    )
     dni_nie = models.CharField(max_length=20, unique=True)
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=150)
@@ -13,3 +33,25 @@ class Person(models.Model):
 
     class Meta:
         db_table = "person"
+
+    def __str__(self):
+        return f"{self.first_name} {self.last_name} ({self.dni_nie})"
+
+    def clean(self):
+        super().clean()
+        if self.pk and self.user_id is None:
+            from api.models.member import Member
+
+            if Member.objects.filter(person_id=self.pk).exists():
+                raise ValidationError(
+                    {
+                        "user": (
+                            "A person with a member profile must remain linked "
+                            "to a Django account."
+                        )
+                    }
+                )
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)

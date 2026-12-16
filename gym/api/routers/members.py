@@ -7,7 +7,6 @@ from django.shortcuts import get_object_or_404
 from ninja import Router, Status
 from ninja.errors import HttpError
 
-# listados y filtros
 from ninja.pagination import paginate
 from api.models import Member, Person, Venue
 from api.schemas.members import (
@@ -18,13 +17,9 @@ from api.schemas.members import (
     MemberSchema,
     MemberUpdateIn,
 )
+from api.validators import normalize_dni_nie
 
 router = Router()
-
-
-def normalize_dni_nie(value: str) -> str:
-    """Remove spaces and hyphens and use uppercase."""
-    return value.replace(" ", "").replace("-", "").upper()
 
 
 @router.post(

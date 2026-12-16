@@ -7,16 +7,14 @@ from pydantic import Field
 
 
 class MemberCreateIn(Schema):
-    """Schema for creating a Member along with its Person profile."""
+    """Schema for creating a Member along with its Person profile.
 
+    Args:
+        Schema (object): Parent class for all schemas.
+    """
+
+    dni_nie: str
     venue_id: int
-    dni_nie: str = Field(..., min_length=1, max_length=20)
-    first_name: str = Field(..., min_length=1, max_length=100)
-    last_name: str = Field(..., min_length=1, max_length=150)
-    date_of_birth: date
-    address: str = Field(default="", max_length=255)
-    email: str = Field(..., min_length=1, max_length=254)
-    phone: str = Field(default="", max_length=30)
 
 
 class MemberSchema(ModelSchema):
@@ -26,9 +24,10 @@ class MemberSchema(ModelSchema):
         Schema (object): Parent class for all schemas.
     """
 
-    class Meta:
-        model = Member
-        fields = "__all__"
+    id: Optional[int] = None
+    person_id: int
+    venue_id: int
+    status: bool = True
 
 
 class MemberDetailOut(ModelSchema):

@@ -1,7 +1,7 @@
 """Venue Model for the gym API."""
 
 from django.db import models
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 
 from localflavor.es.es_provinces import PROVINCE_CHOICES
@@ -32,7 +32,7 @@ class Venue(models.Model):
 
     name = models.CharField(
         max_length=200,
-        verbose_name=_("Name"),
+        verbose_name=_("Nombre"),
         help_text=_("Enter the name of the venue."),
     )
 
@@ -83,6 +83,7 @@ class Venue(models.Model):
     )
 
     class Meta:
+        db_table = "venue"
         ordering = ["name"]
         verbose_name = _("Venue")
         verbose_name_plural = _("Venues")

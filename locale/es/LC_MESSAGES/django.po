@@ -1,0 +1,177 @@
+# Gym API Rest Spanish Translation.
+# Copyright (C) 2026 gym_api_rest
+# This file is distributed under the same license as the PACKAGE package.
+# Leonardo J. Caballero G. <leonardocaballero@gmail.com>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: gym_api_rest\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-14 22:22+0100\n"
+"PO-Revision-Date: 2026-12-12 10:24+0100\n"
+"Last-Translator: Leonardo J. Caballero G. <leonardocaballero@gmail.com>\n"
+"Language-Team: \n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Generator: Poedit 3.10\n"
+
+#: api/apps.py:31
+msgid "Gym REST API"
+msgstr "API REST Gimnasio"
+
+#: api/models/company.py:32
+msgid "Legal Name"
+msgstr "Nombre legal"
+
+#: api/models/company.py:33
+msgid "Enter the legal name of the company."
+msgstr "Introduzca el nombre legal de la compañía."
+
+#: api/models/company.py:38
+msgid "CIF/NIF/NIE"
+msgstr "CIF/NIF/NIE"
+
+#: api/models/company.py:39
+msgid "Spanish tax identification number."
+msgstr "Número de identificación fiscal español."
+
+#: api/models/company.py:46
+#: api/models/venue.py:42
+msgid "Physical Address"
+msgstr "Dirección física"
+
+#: api/models/company.py:47
+msgid "Enter the physical address of the company."
+msgstr "Introduzca la dirección física de la compañía."
+
+#: api/models/company.py:53
+#: api/models/venue.py:49
+msgid "City"
+msgstr "Ciudad"
+
+#: api/models/company.py:54
+msgid "Enter the city where the company is located."
+msgstr "Introduzca la ciudad donde se encuentra la compañía."
+
+#: api/models/company.py:59
+#: api/models/venue.py:55
+msgid "Province"
+msgstr "Provincia"
+
+#: api/models/company.py:60
+msgid "Select the province where the company is located."
+msgstr "Seleccione la provincia donde se encuentra la compañía."
+
+#: api/models/company.py:66
+#: api/models/venue.py:62
+msgid "Zip code"
+msgstr "Código postal"
+
+#: api/models/company.py:67
+msgid "Enter the zip code of the company."
+msgstr "Introduzca el código postal de la compañía."
+
+#: api/models/company.py:73
+#: api/models/venue.py:75
+msgid "Phone number"
+msgstr "Número de teléfono"
+
+#: api/models/company.py:74
+#: api/models/venue.py:76
+msgid "Enter a Spanish phone number, for example +34 912 345 678."
+msgstr "Introduzca un número de teléfono español, por ejemplo +34 912 345 678."
+
+#: api/models/company.py:79
+#: api/models/venue.py:68
+msgid "Email address"
+msgstr "Dirección de correo electrónico"
+
+#: api/models/company.py:80
+msgid "Enter the email address of the company."
+msgstr "Introduzca la dirección de correo electrónico de la compañía."
+
+#: api/models/company.py:85
+msgid "Website"
+msgstr "Sitio web"
+
+#: api/models/company.py:86
+msgid "Enter the website of the company."
+msgstr "Introduzca el sitio web de la compañía."
+
+#: api/models/company.py:94
+msgid "Currency"
+msgstr "Moneda"
+
+#: api/models/company.py:95
+msgid "Currency used by the company."
+msgstr "Moneda utilizada por la compañía."
+
+#: api/models/company.py:100
+#: api/models/venue.py:81
+msgid "Enabled/Disabled"
+msgstr "Habilitado/Deshabilitado"
+
+#: api/models/company.py:101
+msgid "Enable or disable the company."
+msgstr "Habilite o deshabilite la compañía."
+
+#: api/models/company.py:106
+#: api/models/venue.py:29
+msgid "Company"
+msgstr "Compañía"
+
+#: api/models/company.py:107
+msgid "Companies"
+msgstr "Compañías"
+
+#: api/models/venue.py:30
+msgid "Select the company to which this venue belongs."
+msgstr "Seleccione la compañía a la que pertenece esta sede."
+
+#: api/models/venue.py:35
+msgid "Name"
+msgstr "Nombre"
+
+#: api/models/venue.py:36
+msgid "Enter the name of the venue."
+msgstr "Introduzca el nombre de la sede."
+
+#: api/models/venue.py:43
+msgid "Enter the physical address of the venue."
+msgstr "Introduzca la dirección física de la sede."
+
+#: api/models/venue.py:50
+msgid "Enter the city where the venue is located."
+msgstr "Introduzca la ciudad donde se encuentra la sede."
+
+#: api/models/venue.py:56
+msgid "Select the province where the venue is located."
+msgstr "Seleccione la provincia donde se encuentra la sede."
+
+#: api/models/venue.py:63
+msgid "Enter the zip code of the venue."
+msgstr "Introduzca el código postal de la sede."
+
+#: api/models/venue.py:69
+msgid "Enter the email address of the venue."
+msgstr "Introduzca la dirección de correo electrónico de la sede."
+
+#: api/models/venue.py:82
+msgid "Enable or disable the venue."
+msgstr "Habilite o deshabilite la sede."
+
+#: api/models/venue.py:87
+msgid "Venue"
+msgstr "Sede"
+
+#: api/models/venue.py:88
+msgid "Venues"
+msgstr "Sedes"
+
+#: api/validators.py:21
+msgid "Enter a valid Spanish CIF."
+msgstr "Introduzca un CIF español válido."

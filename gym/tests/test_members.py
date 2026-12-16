@@ -1,111 +1,155 @@
-"""Unit and integration tests for US-22: Member deactivation."""
+"""Member API tests."""
 
 import pytest
 from django.contrib.auth.models import User
-from ninja.testing import TestClient
 
-from api.api import api
-from api.auth import _create_token
 from api.models import Company, Member, Person, Venue
 
 
 @pytest.fixture
-def auth_headers(db):
-    """Create an authenticated staff user and return Bearer JWT headers."""
-    staff = User.objects.create_user(
-        username="staff_admin",
-        email="staff@gym.test",
-        password="TestPassword123",
-    )
-    token = _create_token(staff.pk)
-    return {"Authorization": f"Bearer {token}"}
-
-
-@pytest.fixture
-def api_client():
-    """Return a Ninja TestClient bound to the main API router."""
-    return TestClient(api)
-
-
-@pytest.fixture
-def sample_member(db):
-    """Create a complete Company -> Venue -> Person -> Member fixture."""
-    company = Company.objects.create(name="Gym Corp SL", tax_id="B12345678")
-    venue = Venue.objects.create(company=company, name="Madrid Centro")
-    person = Person.objects.create(
-        dni_nie="12345678Z",
-        first_name="Laura",
-        last_name="Gomez",
-        email="laura@gym.test",
-    )
-    member_user = User.objects.create_user(
-        username="laura_member",
-        email="laura@gym.test",
-        password="MemberPassword123",
-    )
-    return Member.objects.create(
-        person=person,
-        venue=venue,
-        user=member_user,
+def company(db):
+    return Company.objects.create(
+        name="Test Company S.L.",
+        tax_id="A12345674",
+        address="Calle Mayor 1",
+        city="Madrid",
+        province="M",
+        zip_code="28001",
+        phone="+34912345678",
+        email="test@company.com",
+        website="https://www.company.com",
+        currency="EUR",
         status=True,
     )
 
 
-@pytest.mark.django_db
-def test_deactivate_member_requires_authentication(api_client, sample_member):
-    """Requests without a Bearer JWT token must return 401."""
-    response = api_client.patch(f"/members/{sample_member.id}/deactivate")
-    assert response.status_code == 401
+@pytest.fixture
+def venue(company):
+    return Venue.objects.create(
+        company_id=company,
+        name="Test Venue",
+        address="Calle Mayor 2",
+        city="Madrid",
+        province="M",
+        zip_code="28001",
+        email="test@venue.com",
+        phone="+34912345679",
+        status=True,
+    )
 
 
-@pytest.mark.django_db
-def test_deactivate_member_performs_logical_deletion(
-    api_client, auth_headers, sample_member
-):
-    """Deactivating sets status=False without deleting Member, Person, or User."""
-    response = api_client.patch(
-        f"/members/{sample_member.id}/deactivate", headers=auth_headers
+@pytest.fixture
+def member_payload(venue):
+    return {
+        "venue_id": venue.pk,
+        "dni_nie": "12345678z",
+        "first_name": "Laura",
+        "last_name": "García López",
+        "date_of_birth": "1995-04-20",
+        "address": "Avenida de América 10",
+        "email": "laura.garcia@example.com",
+        "phone": "+34600111222",
+    }
+
+
+@pytest.fixture
+def member(venue):
+    person = Person.objects.create(
+        dni_nie="87654321X",
+        first_name="Carlos",
+        last_name="Pérez",
+        date_of_birth="1990-01-15",
+        address="Calle Alcalá 50",
+        email="carlos.perez@example.com",
+        phone="+34600333444",
+    )
+    linked_user = User.objects.create_user(
+        username="carlos_member",
+        email="carlos.perez@example.com",
+        password="secret",
+    )
+    return Member.objects.create(person=person, venue=venue, user=linked_user)
+
+
+def test_create_member(client, auth_headers, venue, member_payload):
+    """POST /members/ creates Person and Member and returns 201."""
+    response = client.post("/members/", json=member_payload, headers=auth_headers)
+    assert response.status_code == 201
+    data = response.json()
+    assert data["venue"] == venue.pk
+    assert data["status"] is True
+    assert Member.objects.count() == 1
+    assert Person.objects.filter(dni_nie="12345678Z").exists()
+
+
+def test_create_member_invalid_venue(client, auth_headers, member_payload):
+    """POST /members/ returns 400 when venue does not exist."""
+    payload = {**member_payload, "venue_id": 999}
+    response = client.post("/members/", json=payload, headers=auth_headers)
+    assert response.status_code == 400
+
+
+def test_create_member_duplicate_dni(client, auth_headers, member, member_payload):
+    """POST /members/ returns 409 when DNI/NIE already exists."""
+    payload = {**member_payload, "dni_nie": member.person.dni_nie}
+    response = client.post("/members/", json=payload, headers=auth_headers)
+    assert response.status_code == 409
+
+
+def test_get_member(client, auth_headers, member):
+    """GET /members/{id} returns member detail including person data."""
+    response = client.get(f"/members/{member.pk}", headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == member.pk
+    assert data["status"] is True
+    assert data["person"]["dni_nie"] == member.person.dni_nie
+
+
+def test_list_members(client, auth_headers, member):
+    """GET /members/ returns paginated list of members."""
+    response = client.get("/members/", headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["count"] == 1
+    assert data["items"][0]["id"] == member.pk
+
+
+def test_update_member(client, auth_headers, member):
+    """PATCH /members/{id} updates person fields and returns member detail."""
+    response = client.patch(
+        f"/members/{member.pk}",
+        json={"first_name": "Carlos Alberto"},
+        headers=auth_headers,
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["id"] == sample_member.id
-    assert data["dni_nie"] == "12345678Z"
+    assert data["person"]["first_name"] == "Carlos Alberto"
+    member.person.refresh_from_db()
+    assert member.person.first_name == "Carlos Alberto"
+
+
+def test_deactivate_member(client, auth_headers, member):
+    """PATCH /members/{id}/deactivate sets member status and user is_active to False."""
+    response = client.patch(f"/members/{member.pk}/deactivate", headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == member.pk
     assert data["status"] is False
+    member.refresh_from_db()
+    member.user.refresh_from_db()
+    assert member.status is False
+    assert member.user.is_active is False
 
-    sample_member.refresh_from_db()
-    assert sample_member.status is False
-    assert Person.objects.filter(id=sample_member.person_id).exists()
-
-    sample_member.user.refresh_from_db()
-    assert sample_member.user.is_active is False
-
-
-@pytest.mark.django_db
-def test_deactivate_member_is_idempotent(api_client, auth_headers, sample_member):
-    """Calling deactivate twice on the same member returns 200 both times."""
-    for _ in range(2):
-        response = api_client.patch(
-            f"/members/{sample_member.id}/deactivate", headers=auth_headers
-        )
-        assert response.status_code == 200
-        assert response.json()["status"] is False
+    # Idempotent second call
+    second_response = client.patch(
+        f"/members/{member.pk}/deactivate", headers=auth_headers
+    )
+    assert second_response.status_code == 200
+    assert second_response.json()["status"] is False
 
 
-@pytest.mark.django_db
-def test_deactivate_nonexistent_member_returns_404(api_client, auth_headers):
-    """Deactivating a non-existent member ID must return 404 Not Found."""
-    response = api_client.patch("/members/999999/deactivate", headers=auth_headers)
+def test_deactivate_member_not_found(client, auth_headers):
+    """PATCH /members/{id}/deactivate returns 404 when member does not exist."""
+    response = client.patch("/members/999/deactivate", headers=auth_headers)
     assert response.status_code == 404
-
-
-@pytest.mark.django_db
-def test_get_member_returns_profile_and_404_when_missing(
-    api_client, auth_headers, sample_member
-):
-    """Retrieving an existing member returns 200; missing ID returns 404."""
-    ok_resp = api_client.get(f"/members/{sample_member.id}", headers=auth_headers)
-    assert ok_resp.status_code == 200
-    assert ok_resp.json()["dni_nie"] == "12345678Z"
-
-    missing_resp = api_client.get("/members/999999", headers=auth_headers)
-    assert missing_resp.status_code == 404

@@ -3,7 +3,7 @@
 from django.contrib import admin
 from django.contrib.auth.models import Group, User  # noqa: F401 — registered by auth
 
-from api.models import Company, Venue, Person, Member
+from api.models import Company, InstalmentPlan, Member, Person, Venue
 
 
 @admin.register(Company)
@@ -38,3 +38,11 @@ class MemberAdmin(admin.ModelAdmin):
     search_fields = ("person__first_name", "person__last_name", "person__dni_nie")
     list_select_related = ("person", "venue")
     ordering = ("person__last_name", "person__first_name")
+
+
+@admin.register(InstalmentPlan)
+class InstalmentPlanAdmin(admin.ModelAdmin):
+    list_display = ("name", "duration", "price", "status")
+    list_filter = ("status",)
+    search_fields = ("name",)
+    ordering = ("id",)

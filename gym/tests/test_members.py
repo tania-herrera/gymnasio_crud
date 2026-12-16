@@ -58,7 +58,9 @@ def member_payload(venue):
 @pytest.fixture
 def member(venue, db):
     """Fixture to create a member for testing."""
+    user = User.objects.create_user(username="ana_member", email="ana@example.com")
     person = Person.objects.create(
+        user=user,
         dni_nie="12345678Z",
         first_name="Ana",
         last_name="Garcia",
@@ -204,7 +206,11 @@ def test_update_member_invalid_venue(client, auth_headers, member):
 
 def test_update_member_duplicate_dni(client, auth_headers, member, venue):
     """The DNI/NIE of another member cannot be used."""
+    other_user = User.objects.create_user(
+        username="luis_member", email="luis@example.com"
+    )
     other_person = Person.objects.create(
+        user=other_user,
         dni_nie="87654321X",
         first_name="Luis",
         last_name="Perez",

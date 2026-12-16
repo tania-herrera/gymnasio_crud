@@ -2,40 +2,39 @@ from datetime import date
 from typing import Optional
 from api.schemas.persons import PersonOut
 from api.models import Member
-from ninja import ModelSchema, Schema
+from ninja import (
+    ModelSchema,
+    Schema,
+)  # ModelSchema used by MemberSchema, MemberDetailOut, MemberListOut
 from pydantic import Field
 
 
 class MemberCreateIn(Schema):
-    """Schema for creating a Member along with its Person profile.
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Schema for creating a Member along with its Person profile."""
 
     dni_nie: str
     venue_id: int
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=150)
+    date_of_birth: date
+    address: str = Field(default="", max_length=255)
+    email: str = Field(min_length=1, max_length=254)
+    phone: str = Field(default="", max_length=30)
 
 
 class MemberSchema(ModelSchema):
-    """Member Schema
+    """Member Schema for create responses."""
 
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
-
-    id: Optional[int] = None
     person_id: int
     venue_id: int
-    status: bool = True
+
+    class Meta:
+        model = Member
+        fields = ["id", "status"]
 
 
 class MemberDetailOut(ModelSchema):
-    """Member Detail Output Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Member Detail Output Schema"""
 
     person: PersonOut
 
@@ -58,11 +57,7 @@ class MemberUpdateIn(Schema):
 
 
 class MemberListOut(ModelSchema):
-    """Member List Output Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Member List Output Schema"""
 
     class Meta:
         model = Member
@@ -70,10 +65,6 @@ class MemberListOut(ModelSchema):
 
 
 class ErrorResponse(Schema):
-    """Standard error detail Response Schema
-
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    """Standard error detail Response Schema"""
 
     detail: str

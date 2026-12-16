@@ -2,12 +2,13 @@
 
 from typing import Optional
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from ninja import Router, Status
 from ninja.errors import HttpError
-
 from ninja.pagination import paginate
+
 from api.models import Member, Person, Venue
 from api.schemas.members import (
     ErrorResponse,
@@ -18,6 +19,8 @@ from api.schemas.members import (
     MemberUpdateIn,
 )
 from api.validators import normalize_dni_nie
+
+User = get_user_model()
 
 router = Router()
 
@@ -38,7 +41,14 @@ def create_member(request, payload: MemberCreateIn):
 
     try:
         with transaction.atomic():
+            user = User.objects.create_user(
+                username=dni_nie.lower(),
+                email=payload.email,
+            )
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
             person = Person.objects.create(
+                user=user,
                 dni_nie=dni_nie,
                 first_name=payload.first_name,
                 last_name=payload.last_name,

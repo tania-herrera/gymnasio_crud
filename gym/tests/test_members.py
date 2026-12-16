@@ -95,7 +95,9 @@ def test_create_member_invalid_venue(client, auth_headers, member_payload):
     assert response.status_code == 400
 
 
-def test_create_member_existing_person_returns_idempotent(client, auth_headers, member, member_payload):
+def test_create_member_existing_person_returns_idempotent(
+    client, auth_headers, member, member_payload
+):
     """POST /members/ with the DNI of an existing member returns 200 and the existing member."""
     payload = {**member_payload, "dni_nie": member.person.dni_nie}
     response = client.post("/members/", json=payload, headers=auth_headers)

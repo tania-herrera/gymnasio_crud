@@ -49,12 +49,19 @@ def create_member(request, payload: MemberCreateIn):
         existing_member = Member.objects.filter(person=existing_person).first()
         if existing_member:
             return Status(200, existing_member)
-        member = Member.objects.create(person=existing_person, venue_id=payload.venue_id)
+        member = Member.objects.create(
+            person=existing_person, venue_id=payload.venue_id
+        )
         return Status(201, member)
 
     # New person — all fields required
-    if not all([payload.first_name, payload.last_name, payload.date_of_birth, payload.email]):
-        raise HttpError(422, "first_name, last_name, date_of_birth and email are required for new members")
+    if not all(
+        [payload.first_name, payload.last_name, payload.date_of_birth, payload.email]
+    ):
+        raise HttpError(
+            422,
+            "first_name, last_name, date_of_birth and email are required for new members",
+        )
 
     try:
         with transaction.atomic():

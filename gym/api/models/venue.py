@@ -1,7 +1,7 @@
 """Venue Model for the gym API."""
 
 from django.db import models
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 
 from localflavor.es.es_provinces import PROVINCE_CHOICES

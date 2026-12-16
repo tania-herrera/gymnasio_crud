@@ -180,9 +180,11 @@ def register_member_entry(
         if len(cleaned_key) > 255:
             raise HttpError(422, "Idempotency-Key header is too long.")
         fingerprint = _compute_payload_fingerprint(payload)
-        previous = AccessControl.objects.select_related("member__person").filter(
-            registered_by=request.auth, idempotency_key=cleaned_key
-        ).first()
+        previous = (
+            AccessControl.objects.select_related("member__person")
+            .filter(registered_by=request.auth, idempotency_key=cleaned_key)
+            .first()
+        )
         if previous is not None:
             return _replay_entry(previous, fingerprint)
 
@@ -224,9 +226,11 @@ def register_member_entry(
         # A concurrent request may have committed the same key first.
         if cleaned_key is None:
             raise
-        previous = AccessControl.objects.select_related("member__person").filter(
-            registered_by=request.auth, idempotency_key=cleaned_key
-        ).first()
+        previous = (
+            AccessControl.objects.select_related("member__person")
+            .filter(registered_by=request.auth, idempotency_key=cleaned_key)
+            .first()
+        )
         if previous is None:
             raise
         return _replay_entry(previous, fingerprint)

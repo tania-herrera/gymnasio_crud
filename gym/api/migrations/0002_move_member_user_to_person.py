@@ -5,9 +5,8 @@ from django.conf import settings
 from django.db import migrations, models
 
 
-def move_member_accounts_to_person(apps, schema_editor):
+def check_members_without_accounts(apps, schema_editor):
     Member = apps.get_model("api", "Member")
-    Person = apps.get_model("api", "Person")
     database = schema_editor.connection.alias
 
     members_without_accounts = Member.objects.using(database).filter(user__isnull=True)
@@ -17,14 +16,19 @@ def move_member_accounts_to_person(apps, schema_editor):
             "a Django account must be resolved before applying this migration."
         )
 
+
+def move_member_accounts_to_person(apps, schema_editor):
+    Member = apps.get_model("api", "Member")
+    Person = apps.get_model("api", "Person")
+    database = schema_editor.connection.alias
+
     for member in Member.objects.using(database).all().iterator():
         Person.objects.using(database).filter(pk=member.person_id).update(
             user_id=member.user_id
         )
 
 
-def restore_member_accounts(apps, schema_editor):
-    Member = apps.get_model("api", "Member")
+def check_people_without_member(apps, schema_editor):
     Person = apps.get_model("api", "Person")
     database = schema_editor.connection.alias
 
@@ -37,6 +41,12 @@ def restore_member_accounts(apps, schema_editor):
             "Cannot reverse this migration without losing account links: "
             "some Person records with Django accounts do not have a Member profile."
         )
+
+
+def restore_member_accounts(apps, schema_editor):
+    Member = apps.get_model("api", "Member")
+    Person = apps.get_model("api", "Person")
+    database = schema_editor.connection.alias
 
     for member in Member.objects.using(database).all().iterator():
         person = Person.objects.using(database).get(pk=member.person_id)
@@ -53,6 +63,10 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.RunPython(
+            check_members_without_accounts,
+            migrations.RunPython.noop,
+        ),
         migrations.AddField(
             model_name="person",
             name="user",
@@ -71,5 +85,9 @@ class Migration(migrations.Migration):
         migrations.RemoveField(
             model_name="member",
             name="user",
+        ),
+        migrations.RunPython(
+            migrations.RunPython.noop,
+            check_people_without_member,
         ),
     ]

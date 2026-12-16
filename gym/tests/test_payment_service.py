@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from api.contract_status import ContractStatus
 from api.services.payment_service import (
     DuplicatePaymentError,
     InvalidPaymentDataError,
@@ -94,8 +95,9 @@ def register(
     )
 
 
+@pytest.mark.parametrize("status", ["pending_payment", ContractStatus.PENDING_PAYMENT])
 def test_registers_full_plan_price(
-    contract_factory, payment_store, clock, payment_date
+    status, contract_factory, payment_store, clock, payment_date
 ):
     contract = contract_factory()
 
@@ -104,6 +106,7 @@ def test_registers_full_plan_price(
         clock=clock,
         payment_date=payment_date,
         contract=contract,
+        status=status,
     )
 
     assert result.amount == Decimal("120.00")

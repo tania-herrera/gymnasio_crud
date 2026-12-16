@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
 
-PENDING_PAYMENT = "pending_payment"
+from api.contract_status import ContractStatus
 
 
 class PaymentRegistrationError(Exception):
@@ -161,7 +161,7 @@ def register_payment(
             "amount must match the full price of the contract's instalment plan."
         )
 
-    if current_status != PENDING_PAYMENT:
+    if current_status != ContractStatus.PENDING_PAYMENT:
         raise PaymentNotAllowedError(
             "A payment can only be registered during formalization while the "
             "contract status is pending_payment."

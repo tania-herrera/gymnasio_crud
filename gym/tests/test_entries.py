@@ -208,7 +208,9 @@ def test_register_entry_allowed_persists_access_control_with_staff_traceability(
     venue = gym_setup["active_venue"]
     member = gym_setup["active_member"]
 
-    with patch("api.routers.access_control._has_valid_active_contract", return_value=True):
+    with patch(
+        "api.routers.access_control._has_valid_active_contract", return_value=True
+    ):
         response = client.post(
             "/entries/",
             json={"dni_nie": " 87654321x ", "venue_id": venue.id},
@@ -380,10 +382,14 @@ def test_entry_same_key_with_normalized_dni_replays(client, staff_headers, gym_s
     headers = {**staff_headers, "Idempotency-Key": "idem-normalized"}
     venue_id = gym_setup["active_venue"].id
     first = client.post(
-        "/entries/", json={"dni_nie": " 87654321x ", "venue_id": venue_id}, headers=headers
+        "/entries/",
+        json={"dni_nie": " 87654321x ", "venue_id": venue_id},
+        headers=headers,
     )
     second = client.post(
-        "/entries/", json={"dni_nie": "87654321X", "venue_id": venue_id}, headers=headers
+        "/entries/",
+        json={"dni_nie": "87654321X", "venue_id": venue_id},
+        headers=headers,
     )
     assert first.status_code == second.status_code == 403
     assert first.json() == second.json()

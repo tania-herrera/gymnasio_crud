@@ -5,11 +5,22 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.db import IntegrityError
 from ninja.testing import TestClient
 
 from api.api import api
 from api.auth import _create_token
 from api.models import InstalmentPlan
+from api.models.instalment_plan import ContractCheckUnavailableError
+
+
+@pytest.fixture(autouse=True)
+def clear_cache():
+    """Ensure cache is clean before and after each test."""
+    cache.clear()
+    yield
+    cache.clear()
 
 
 @pytest.fixture
@@ -41,50 +52,29 @@ def test_instalment_plans_require_authentication(api_client):
 def test_create_valid_instalment_plan(api_client, auth_headers):
     """Creating a valid plan returns 201 and sets status=True by default."""
     payload = {
-        "name": "Quarterly One-Time",
+        "name": "Quarterly Plan",
         "duration": 3,
         "price": "120.00",
-        "payment_frequency": "one_time",
     }
     response = api_client.post("/instalment-plans/", json=payload, headers=auth_headers)
     assert response.status_code == 201
     data = response.json()
     assert data["id"] >= 1
-    assert data["name"] == "Quarterly One-Time"
+    assert data["name"] == "Quarterly Plan"
     assert data["duration"] == 3
     assert Decimal(data["price"]) == Decimal("120.00")
-    assert data["payment_frequency"] == "one_time"
     assert data["status"] is True
+    assert "payment_frequency" not in data
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "payload",
     [
-        {
-            "name": "   ",
-            "duration": 1,
-            "price": "30.00",
-            "payment_frequency": "monthly",
-        },
-        {
-            "name": "Zero Duration",
-            "duration": 0,
-            "price": "30.00",
-            "payment_frequency": "monthly",
-        },
-        {
-            "name": "Negative Price",
-            "duration": 1,
-            "price": "-10.00",
-            "payment_frequency": "monthly",
-        },
-        {
-            "name": "Invalid Frequency",
-            "duration": 1,
-            "price": "30.00",
-            "payment_frequency": "weekly",
-        },
+        {"name": "   ", "duration": 1, "price": "30.00"},
+        {"name": "Zero Duration", "duration": 0, "price": "30.00"},
+        {"name": "Negative Price", "duration": 1, "price": "-10.00"},
+        {"name": "Zero Price", "duration": 1, "price": "0.00"},
     ],
 )
 def test_create_invalid_instalment_plan_returns_422(api_client, auth_headers, payload):
@@ -100,16 +90,53 @@ def test_create_duplicate_name_returns_409(api_client, auth_headers):
         name="Annual VIP",
         duration=12,
         price=Decimal("450.00"),
-        payment_frequency="one_time",
     )
     payload = {
         "name": "annual vip",
         "duration": 12,
-        "price": "40.00",
-        "payment_frequency": "monthly",
+        "price": "400.00",
     }
     response = api_client.post("/instalment-plans/", json=payload, headers=auth_headers)
     assert response.status_code == 409
+
+
+@pytest.mark.django_db
+def test_create_idempotency_same_key_same_payload_returns_original(
+    api_client, auth_headers
+):
+    """Repeating POST with the same Idempotency-Key and payload returns 201 without duplicating."""
+    headers = {**auth_headers, "Idempotency-Key": "idem-plan-001"}
+    payload = {"name": "Monthly Standard", "duration": 1, "price": "39.90"}
+
+    first_resp = api_client.post("/instalment-plans/", json=payload, headers=headers)
+    assert first_resp.status_code == 201
+    first_data = first_resp.json()
+
+    second_resp = api_client.post("/instalment-plans/", json=payload, headers=headers)
+    assert second_resp.status_code == 201
+    assert second_resp.json() == first_data
+    assert InstalmentPlan.objects.filter(name="Monthly Standard").count() == 1
+
+
+@pytest.mark.django_db
+def test_create_idempotency_same_key_different_payload_returns_409(
+    api_client, auth_headers
+):
+    """Reusing an Idempotency-Key with different payload data must return 409 Conflict."""
+    headers = {**auth_headers, "Idempotency-Key": "idem-plan-002"}
+    first_payload = {"name": "Monthly Basic", "duration": 1, "price": "29.90"}
+    second_payload = {"name": "Monthly Basic", "duration": 1, "price": "35.00"}
+
+    first_resp = api_client.post(
+        "/instalment-plans/", json=first_payload, headers=headers
+    )
+    assert first_resp.status_code == 201
+
+    conflict_resp = api_client.post(
+        "/instalment-plans/", json=second_payload, headers=headers
+    )
+    assert conflict_resp.status_code == 409
+    assert InstalmentPlan.objects.count() == 1
 
 
 @pytest.mark.django_db
@@ -119,14 +146,12 @@ def test_list_and_filter_instalment_plans_by_status(api_client, auth_headers):
         name="Monthly Active",
         duration=1,
         price=Decimal("39.90"),
-        payment_frequency="monthly",
         status=True,
     )
     InstalmentPlan.objects.create(
         name="Monthly Legacy",
         duration=1,
         price=Decimal("29.90"),
-        payment_frequency="monthly",
         status=False,
     )
 
@@ -152,7 +177,6 @@ def test_retrieve_existing_and_missing_instalment_plan(api_client, auth_headers)
         name="Monthly Basic",
         duration=1,
         price=Decimal("35.00"),
-        payment_frequency="monthly",
     )
     ok_resp = api_client.get(f"/instalment-plans/{plan.id}", headers=auth_headers)
     assert ok_resp.status_code == 200
@@ -163,47 +187,131 @@ def test_retrieve_existing_and_missing_instalment_plan(api_client, auth_headers)
 
 
 @pytest.mark.django_db
-def test_update_instalment_plan_without_contracts(api_client, auth_headers):
-    """Plans without associated contracts allow modifying all fields."""
+def test_has_contracts_raises_when_contract_model_unavailable():
+    """has_contracts() must not default to False when Contract model is not registered."""
+    plan = InstalmentPlan.objects.create(
+        name="Unchecked Plan",
+        duration=1,
+        price=Decimal("30.00"),
+    )
+    with pytest.raises(ContractCheckUnavailableError):
+        plan.has_contracts()
+
+
+@pytest.mark.django_db
+def test_update_instalment_plan_without_contracts_and_omitted_fields(
+    api_client, auth_headers
+):
+    """Plans without contracts allow updating commercial fields; omitted fields keep values."""
     plan = InstalmentPlan.objects.create(
         name="Quarterly Base",
         duration=3,
         price=Decimal("99.00"),
-        payment_frequency="one_time",
+    )
+    with patch.object(InstalmentPlan, "has_contracts", return_value=False):
+        response = api_client.patch(
+            f"/instalment-plans/{plan.id}",
+            json={"price": "105.50"},
+            headers=auth_headers,
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["name"] == "Quarterly Base"
+    assert data["duration"] == 3
+    assert Decimal(data["price"]) == Decimal("105.50")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"name": None},
+        {"duration": None},
+        {"price": None},
+        {"status": None},
+    ],
+)
+def test_update_instalment_plan_explicit_null_returns_422(
+    api_client, auth_headers, payload
+):
+    """Sending explicit null for non-nullable fields in PATCH must return 422."""
+    plan = InstalmentPlan.objects.create(
+        name="Strict Plan",
+        duration=1,
+        price=Decimal("30.00"),
     )
     response = api_client.patch(
         f"/instalment-plans/{plan.id}",
-        json={"name": "Quarterly Plus", "price": "105.50"},
+        json=payload,
         headers=auth_headers,
     )
-    assert response.status_code == 200
-    data = response.json()
-    assert data["name"] == "Quarterly Plus"
-    assert Decimal(data["price"]) == Decimal("105.50")
+    assert response.status_code == 422
+
+
+@pytest.mark.django_db
+def test_update_instalment_plan_duplicate_name_returns_409(api_client, auth_headers):
+    """Renaming a plan to an existing name returns 409 Conflict."""
+    InstalmentPlan.objects.create(
+        name="Existing Plan",
+        duration=1,
+        price=Decimal("30.00"),
+    )
+    plan = InstalmentPlan.objects.create(
+        name="Another Plan",
+        duration=3,
+        price=Decimal("80.00"),
+    )
+    with patch.object(InstalmentPlan, "has_contracts", return_value=False):
+        response = api_client.patch(
+            f"/instalment-plans/{plan.id}",
+            json={"name": "existing plan"},
+            headers=auth_headers,
+        )
+    assert response.status_code == 409
+
+
+@pytest.mark.django_db
+def test_non_duplicate_integrity_error_is_not_masked_as_409(api_client, auth_headers):
+    """IntegrityErrors unrelated to duplicate name must not return a duplicate-name 409."""
+    with patch.object(
+        InstalmentPlan.objects,
+        "create",
+        side_effect=IntegrityError("CHECK constraint failed: duration > 0"),
+    ):
+        with pytest.raises(IntegrityError):
+            api_client.post(
+                "/instalment-plans/",
+                json={"name": "Valid Name", "duration": 1, "price": "25.00"},
+                headers=auth_headers,
+            )
 
 
 @pytest.mark.django_db
 def test_update_instalment_plan_with_contracts_protects_commercial_terms(
     api_client, auth_headers
 ):
-    """Plans with existing contracts reject commercial changes (409) but allow name/status."""
+    """Plans with existing contracts reject name/duration/price changes (409) but allow status."""
     plan = InstalmentPlan.objects.create(
         name="Annual Legacy",
         duration=12,
         price=Decimal("360.00"),
-        payment_frequency="one_time",
     )
     with patch.object(InstalmentPlan, "has_contracts", return_value=True):
-        conflict = api_client.patch(
-            f"/instalment-plans/{plan.id}",
-            json={"price": "400.00"},
-            headers=auth_headers,
-        )
-        assert conflict.status_code == 409
+        for protected_payload in [
+            {"name": "Annual Legacy Renamed"},
+            {"duration": 6},
+            {"price": "400.00"},
+        ]:
+            conflict = api_client.patch(
+                f"/instalment-plans/{plan.id}",
+                json=protected_payload,
+                headers=auth_headers,
+            )
+            assert conflict.status_code == 409
 
         ok_update = api_client.patch(
             f"/instalment-plans/{plan.id}",
-            json={"name": "Annual Legacy (Retired)", "status": False},
+            json={"status": False},
             headers=auth_headers,
         )
         assert ok_update.status_code == 200
@@ -217,7 +325,6 @@ def test_toggle_instalment_plan_status_is_idempotent(api_client, auth_headers):
         name="Monthly Flexible",
         duration=1,
         price=Decimal("42.00"),
-        payment_frequency="monthly",
         status=True,
     )
     for _ in range(2):
@@ -231,28 +338,13 @@ def test_toggle_instalment_plan_status_is_idempotent(api_client, auth_headers):
 
 
 @pytest.mark.django_db
-def test_delete_instalment_plan_with_and_without_contracts(api_client, auth_headers):
-    """Deletes physically (204) when unused; blocks deletion (409) when referenced."""
-    plan_in_use = InstalmentPlan.objects.create(
-        name="Plan In Use",
+def test_delete_endpoint_is_not_exposed(api_client, auth_headers):
+    """Physical deletion endpoint DELETE /instalment-plans/{id} must not exist (405)."""
+    plan = InstalmentPlan.objects.create(
+        name="Permanent Plan",
         duration=1,
         price=Decimal("30.00"),
-        payment_frequency="monthly",
     )
-    with patch.object(InstalmentPlan, "has_contracts", return_value=True):
-        resp_conflict = api_client.delete(
-            f"/instalment-plans/{plan_in_use.id}", headers=auth_headers
-        )
-        assert resp_conflict.status_code == 409
-
-    plan_unused = InstalmentPlan.objects.create(
-        name="Plan Unused",
-        duration=1,
-        price=Decimal("30.00"),
-        payment_frequency="monthly",
-    )
-    resp_delete = api_client.delete(
-        f"/instalment-plans/{plan_unused.id}", headers=auth_headers
-    )
-    assert resp_delete.status_code == 204
-    assert not InstalmentPlan.objects.filter(id=plan_unused.id).exists()
+    resp = api_client.delete(f"/instalment-plans/{plan.id}", headers=auth_headers)
+    assert resp.status_code == 405
+    assert InstalmentPlan.objects.filter(id=plan.id).exists()

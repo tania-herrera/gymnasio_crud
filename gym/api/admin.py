@@ -25,7 +25,7 @@ class VenueAdmin(admin.ModelAdmin):
 
 @admin.register(InstalmentPlan)
 class InstalmentPlanAdmin(admin.ModelAdmin):
-    list_display = ("name", "duration", "price", "payment_frequency", "status")
-    list_filter = ("status", "payment_frequency")
+    list_display = ("name", "duration", "price", "status")
+    list_filter = ("status",)
     search_fields = ("name",)
     ordering = ("id",)

@@ -2,16 +2,17 @@
 
 from decimal import Decimal
 
+from django.apps import apps
 from django.core.validators import MinValueValidator
 from django.db import models
 
 
+class ContractCheckUnavailableError(RuntimeError):
+    """Raised when contract relationship cannot be verified yet."""
+
+
 class InstalmentPlan(models.Model):
     """Subscription pricing plan offered by the gym."""
-
-    class PaymentFrequency(models.TextChoices):
-        MONTHLY = "monthly", "Monthly payment"
-        ONE_TIME = "one_time", "One-time payment"
 
     name = models.CharField(
         max_length=100,
@@ -26,13 +27,7 @@ class InstalmentPlan(models.Model):
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
-        help_text="Plan price in currency units (must be greater than 0).",
-    )
-    payment_frequency = models.CharField(
-        max_length=20,
-        choices=PaymentFrequency.choices,
-        default=PaymentFrequency.MONTHLY,
-        help_text="Payment frequency: monthly or one_time.",
+        help_text="Total plan price in currency units (must be greater than 0).",
     )
     status = models.BooleanField(
         default=True,
@@ -49,10 +44,16 @@ class InstalmentPlan(models.Model):
         return f"{self.name} ({self.duration}m - {self.price})"
 
     def has_contracts(self) -> bool:
-        """Return True if this plan is referenced by any existing contract."""
-        for relation in self._meta.related_objects:
-            accessor = relation.get_accessor_name()
-            related_manager = getattr(self, accessor, None)
-            if related_manager is not None and related_manager.exists():
-                return True
-        return False
+        """Return True if this plan is referenced by any existing contract.
+
+        Raises ContractCheckUnavailableError if the Contract model is not yet
+        integrated in the application registry instead of assuming False.
+        """
+        try:
+            contract_model = apps.get_model("api", "Contract")
+        except LookupError as exc:
+            raise ContractCheckUnavailableError(
+                "Contract verification is unavailable until the Contract model is integrated."
+            ) from exc
+
+        return contract_model.objects.filter(instalment_plan_id=self.id).exists()

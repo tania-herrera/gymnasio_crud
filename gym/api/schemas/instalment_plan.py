@@ -1,12 +1,9 @@
 """Schemas for InstalmentPlan endpoints (US-02 / CT-02)."""
 
 from decimal import Decimal
-from typing import Literal
 
 from ninja import Schema
 from pydantic import Field, field_validator
-
-PaymentFrequencyLiteral = Literal["monthly", "one_time"]
 
 
 class InstalmentPlanIn(Schema):
@@ -15,7 +12,7 @@ class InstalmentPlanIn(Schema):
     name: str = Field(..., min_length=1, max_length=100)
     duration: int = Field(..., gt=0)
     price: Decimal = Field(..., gt=Decimal("0.00"), max_digits=10, decimal_places=2)
-    payment_frequency: PaymentFrequencyLiteral = "monthly"
+    status: bool = True
 
     @field_validator("name")
     @classmethod
@@ -27,21 +24,22 @@ class InstalmentPlanIn(Schema):
 
 
 class InstalmentPlanUpdate(Schema):
-    """Input schema for partially updating an InstalmentPlan."""
+    """Input schema for partially updating an InstalmentPlan.
 
-    name: str | None = Field(default=None, min_length=1, max_length=100)
-    duration: int | None = Field(default=None, gt=0)
-    price: Decimal | None = Field(
+    Fields may be omitted to preserve current values, but explicit null values
+    are rejected with 422 Unprocessable Entity.
+    """
+
+    name: str = Field(default=None, min_length=1, max_length=100)
+    duration: int = Field(default=None, gt=0)
+    price: Decimal = Field(
         default=None, gt=Decimal("0.00"), max_digits=10, decimal_places=2
     )
-    payment_frequency: PaymentFrequencyLiteral | None = None
-    status: bool | None = None
+    status: bool = Field(default=None)
 
     @field_validator("name")
     @classmethod
-    def name_must_not_be_blank(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
+    def name_must_not_be_blank(cls, value: str) -> str:
         cleaned = value.strip()
         if not cleaned:
             raise ValueError("Plan name cannot be empty or whitespace.")
@@ -61,7 +59,6 @@ class InstalmentPlanOut(Schema):
     name: str
     duration: int
     price: Decimal
-    payment_frequency: str
     status: bool
 
 

@@ -40,12 +40,21 @@ class AccessControl(models.Model):
         max_length=20,
         choices=AccessResult.choices,
     )
+    idempotency_key = models.CharField(max_length=255, null=True, blank=True)
+    request_fingerprint = models.CharField(max_length=64, null=True, blank=True)
+    denial_detail = models.TextField(null=True, blank=True)
 
     class Meta:
         db_table = "access_control"
         ordering = ["-access_date", "-id"]
         verbose_name = "Access Control"
         verbose_name_plural = "Access Controls"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["registered_by", "idempotency_key"],
+                name="unique_entry_idempotency_per_operator",
+            )
+        ]
 
     def __str__(self) -> str:
         return (

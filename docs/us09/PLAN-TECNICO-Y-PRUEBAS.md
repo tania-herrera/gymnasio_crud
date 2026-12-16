@@ -69,8 +69,8 @@ La fotografía del apartado 4 es histórica. El merge local 0ed55f5 incluye 9a4e
 
 ### 5.1. Operación y contrato HTTP
 
-- GET `/api/members/{member_id}/contracts` sin cuerpo. El prefijo /api/ procede de config/urls.py y la ruta funcional de la matriz de contratos. Añadir la operación al router de socios cuando haya consulta real.
-- Heredar JWT. Validar con Django Ninja el identificador entero positivo y comprobar que el socio existe antes de consultar sus contratos. Sin roles nuevos ni filtro implícito por socio activo.
+- La ruta funcional `GET /members/{member_id}/contracts` toma el prefijo de `config/urls.py`. Registrar `GET /api/members/{member_id}/contracts` sin cuerpo en el router de socios al integrar los modelos definitivos.
+- Heredar JWT. Antes de consultar los datos, validar con Django Ninja y Pydantic el identificador entero positivo `member_id` y los parámetros `limit` y `offset`. Comprobar que el socio existe antes de consultar sus contratos. Sin roles nuevos ni filtro implícito por socio activo.
 - Filtrar por member_id y ordenar por id ascendente como el listado de socios. Usar `@paginate(LimitOffsetPagination, max_limit=10)`. Los parámetros opcionales son limit (entero positivo) y offset (entero desde 0, predeterminado 0).
 - Tamaño efectivo predeterminado y máximo de 10. Se respetan límites menores y los superiores se reducen automáticamente a 10. items contiene la página y count el total del socio antes del corte, incluso fuera de rango.
 - Documentar en OpenAPI el recorte, orden, autenticación, respuesta y errores. El esquema auxiliar muestra limit=100 antes del recorte, sin máximo de entrada. Mantener el comportamiento nativo sin paginador personalizado.

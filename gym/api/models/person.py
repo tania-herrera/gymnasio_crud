@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+
 class Person(models.Model):
     """Class representing a person.
 
@@ -38,6 +39,7 @@ class Person(models.Model):
         db_table = "person"
         verbose_name = _("Person")
         verbose_name_plural = _("People")
+
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.dni_nie})"
 

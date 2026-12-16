@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+
 class Member(models.Model):
     """Class representing a member.
 
@@ -21,6 +22,7 @@ class Member(models.Model):
         "api.Venue", on_delete=models.PROTECT, verbose_name=_("Venue")
     )
     status = models.BooleanField(default=True, verbose_name=_("Enabled/Disabled"))
+
     class Meta:
         db_table = "member"
         verbose_name = _("Member")

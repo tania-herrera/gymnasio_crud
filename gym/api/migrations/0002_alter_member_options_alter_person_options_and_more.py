@@ -6,79 +6,97 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('api', '0001_initial'),
+        ("api", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='member',
-            options={'verbose_name': 'Member', 'verbose_name_plural': 'Members'},
+            name="member",
+            options={"verbose_name": "Member", "verbose_name_plural": "Members"},
         ),
         migrations.AlterModelOptions(
-            name='person',
-            options={'verbose_name': 'Person', 'verbose_name_plural': 'People'},
+            name="person",
+            options={"verbose_name": "Person", "verbose_name_plural": "People"},
         ),
         migrations.AlterField(
-            model_name='member',
-            name='person',
-            field=models.OneToOneField(on_delete=django.db.models.deletion.PROTECT, to='api.person', verbose_name='Person'),
+            model_name="member",
+            name="person",
+            field=models.OneToOneField(
+                on_delete=django.db.models.deletion.PROTECT,
+                to="api.person",
+                verbose_name="Person",
+            ),
         ),
         migrations.AlterField(
-            model_name='member',
-            name='status',
-            field=models.BooleanField(default=True, verbose_name='Enabled/Disabled'),
+            model_name="member",
+            name="status",
+            field=models.BooleanField(default=True, verbose_name="Enabled/Disabled"),
         ),
         migrations.AlterField(
-            model_name='member',
-            name='venue',
-            field=models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, to='api.venue', verbose_name='Venue'),
+            model_name="member",
+            name="venue",
+            field=models.ForeignKey(
+                on_delete=django.db.models.deletion.PROTECT,
+                to="api.venue",
+                verbose_name="Venue",
+            ),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='address',
-            field=models.CharField(blank=True, max_length=255, verbose_name='Physical Address'),
+            model_name="person",
+            name="address",
+            field=models.CharField(
+                blank=True, max_length=255, verbose_name="Physical Address"
+            ),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='date_of_birth',
-            field=models.DateField(verbose_name='Date of birth'),
+            model_name="person",
+            name="date_of_birth",
+            field=models.DateField(verbose_name="Date of birth"),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='dni_nie',
-            field=models.CharField(max_length=20, unique=True, verbose_name='DNI/NIE'),
+            model_name="person",
+            name="dni_nie",
+            field=models.CharField(max_length=20, unique=True, verbose_name="DNI/NIE"),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='email',
-            field=models.EmailField(max_length=254, verbose_name='Email address'),
+            model_name="person",
+            name="email",
+            field=models.EmailField(max_length=254, verbose_name="Email address"),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='first_name',
-            field=models.CharField(max_length=100, verbose_name='First name'),
+            model_name="person",
+            name="first_name",
+            field=models.CharField(max_length=100, verbose_name="First name"),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='last_name',
-            field=models.CharField(max_length=150, verbose_name='Last name'),
+            model_name="person",
+            name="last_name",
+            field=models.CharField(max_length=150, verbose_name="Last name"),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='phone',
-            field=models.CharField(blank=True, max_length=30, verbose_name='Phone number'),
+            model_name="person",
+            name="phone",
+            field=models.CharField(
+                blank=True, max_length=30, verbose_name="Phone number"
+            ),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='status',
-            field=models.BooleanField(default=True, verbose_name='Enabled/Disabled'),
+            model_name="person",
+            name="status",
+            field=models.BooleanField(default=True, verbose_name="Enabled/Disabled"),
         ),
         migrations.AlterField(
-            model_name='person',
-            name='user',
-            field=models.OneToOneField(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name='person', to=settings.AUTH_USER_MODEL, verbose_name='User account'),
+            model_name="person",
+            name="user",
+            field=models.OneToOneField(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.PROTECT,
+                related_name="person",
+                to=settings.AUTH_USER_MODEL,
+                verbose_name="User account",
+            ),
         ),
     ]

@@ -102,6 +102,7 @@ class Company(models.Model):
     )
 
     class Meta:
+        db_table = "company"
         ordering = ["name"]
         verbose_name = _("Company")
         verbose_name_plural = _("Companies")

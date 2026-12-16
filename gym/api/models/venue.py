@@ -83,6 +83,7 @@ class Venue(models.Model):
     )
 
     class Meta:
+        db_table = "venue"
         ordering = ["name"]
         verbose_name = _("Venue")
         verbose_name_plural = _("Venues")

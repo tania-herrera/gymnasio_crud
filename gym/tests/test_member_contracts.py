@@ -126,3 +126,25 @@ def test_non_cancelled_contract_rejects_cancellation(contract, status):
     }
     with pytest.raises(ValidationError, match="cancellation"):
         MemberContractOut.model_validate(contract)
+
+
+@pytest.mark.django_db
+def test_contract_route_rejects_invalid_input_and_missing_member():
+    from ninja import Router
+    from ninja.testing import TestClient
+
+    from api.models import Member
+    from api.routers.member_contracts import register_member_contracts
+
+    router = Router()
+    # These responses must precede any access to contracts or history.
+    register_member_contracts(router, Member, None, None)
+    client = TestClient(router)
+    for path in ("/0/contracts", "/1/contracts?limit=0", "/1/contracts?offset=-1"):
+        response = client.get(path)
+        assert response.status_code == 422
+        assert isinstance(response.json()["detail"], list)
+
+    response = client.get("/999999/contracts")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Member not found"}

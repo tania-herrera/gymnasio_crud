@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.payment_service import (
+from api.services.payment_service import (
     DuplicatePaymentError,
     InvalidPaymentDataError,
     PaymentConflictError,

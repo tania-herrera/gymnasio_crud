@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.payment_repository import DjangoPaymentStore
-from api.payment_service import DuplicatePaymentError
+from api.repositories.payment_repository import DjangoPaymentStore
+from api.services.payment_service import DuplicatePaymentError
 
 
 class FakeQuerySet:

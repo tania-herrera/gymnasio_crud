@@ -5,18 +5,9 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import Permission, User
-from django.core.cache import cache
 
 from api.auth import _create_token
 from api.models import AccessControl, Company, Member, Person, Venue
-
-
-@pytest.fixture(autouse=True)
-def clear_cache():
-    """Ensure cache is clean before and after each test."""
-    cache.clear()
-    yield
-    cache.clear()
 
 
 @pytest.fixture
@@ -380,4 +371,46 @@ def test_entry_denied_without_contract_model(client, staff_headers, gym_setup):
     )
     assert response.status_code == 403
     assert response.json()["result"] == "denied"
+    assert AccessControl.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_entry_same_key_with_normalized_dni_replays(client, staff_headers, gym_setup):
+    """Equivalent DNI spellings represent the same request, not another entry."""
+    headers = {**staff_headers, "Idempotency-Key": "idem-normalized"}
+    venue_id = gym_setup["active_venue"].id
+    first = client.post(
+        "/entries/", json={"dni_nie": " 87654321x ", "venue_id": venue_id}, headers=headers
+    )
+    second = client.post(
+        "/entries/", json={"dni_nie": "87654321X", "venue_id": venue_id}, headers=headers
+    )
+    assert first.status_code == second.status_code == 403
+    assert first.json() == second.json()
+    assert AccessControl.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_entry_distinct_keys_create_distinct_attempts(client, staff_headers, gym_setup):
+    """New attempts must be logged separately, even for the same member."""
+    payload = {"dni_nie": "87654321X", "venue_id": gym_setup["active_venue"].id}
+    for key in ("attempt-one", "attempt-two"):
+        response = client.post(
+            "/entries/", json=payload, headers={**staff_headers, "Idempotency-Key": key}
+        )
+        assert response.status_code == 403
+    assert AccessControl.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_entry_idempotency_is_persisted_in_database(client, staff_headers, gym_setup):
+    """A retry must not rely on an ephemeral process-local cache."""
+    headers = {**staff_headers, "Idempotency-Key": "durable-attempt"}
+    payload = {"dni_nie": "87654321X", "venue_id": gym_setup["active_venue"].id}
+    first = client.post("/entries/", json=payload, headers=headers)
+    record = AccessControl.objects.get()
+    assert record.idempotency_key == "durable-attempt"
+    assert record.request_fingerprint
+    second = client.post("/entries/", json=payload, headers=headers)
+    assert second.json() == first.json()
     assert AccessControl.objects.count() == 1

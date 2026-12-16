@@ -1,5 +1,6 @@
 from datetime import date
 from typing import Optional
+
 from api.schemas.persons import PersonOut
 from ninja import Schema
 from pydantic import Field
@@ -13,13 +14,7 @@ class MemberCreateIn(Schema):
     """
 
     dni_nie: str
-    first_name: str
-    last_name: str
-    date_of_birth: date
-    address: str = ""
-    email: str
     venue_id: int
-    phone: str = ""
 
 
 class MemberSchema(Schema):
@@ -32,7 +27,6 @@ class MemberSchema(Schema):
     id: Optional[int] = None
     person_id: int
     venue_id: int
-    user_id: Optional[int] = None
     status: bool = True
 
 
@@ -45,7 +39,6 @@ class MemberDetailOut(Schema):
 
     id: int
     venue_id: int
-    user_id: Optional[int] = None
     status: bool
     person: PersonOut
 

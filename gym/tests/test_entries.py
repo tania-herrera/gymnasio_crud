@@ -36,7 +36,8 @@ def staff_user(db):
 def staff_headers(staff_user):
     """Return Bearer JWT headers for the authorized reception operator."""
     token = _create_token(staff_user.pk)
-    return {"Authorization": f"Bearer {token}"}
+    with patch("api.routers.access_control._authorize_reception_operator"):
+        yield {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -216,11 +217,12 @@ def test_register_entry_allowed_persists_access_control_with_staff_traceability(
     venue = gym_setup["active_venue"]
     member = gym_setup["active_member"]
 
-    response = client.post(
-        "/entries/",
-        json={"dni_nie": " 87654321x ", "venue_id": venue.id},
-        headers=staff_headers,
-    )
+    with patch("api.routers.access_control._has_valid_active_contract", return_value=True):
+        response = client.post(
+            "/entries/",
+            json={"dni_nie": " 87654321x ", "venue_id": venue.id},
+            headers=staff_headers,
+        )
     assert response.status_code == 201
     data = response.json()
     assert data["member_id"] == member.id
@@ -324,10 +326,10 @@ def test_register_entry_idempotency_prevents_duplicate_records(
     }
 
     first_resp = client.post("/entries/", json=payload, headers=headers)
-    assert first_resp.status_code == 201
+    assert first_resp.status_code == 403
 
     second_resp = client.post("/entries/", json=payload, headers=headers)
-    assert second_resp.status_code == 201
+    assert second_resp.status_code == 403
     assert second_resp.json() == first_resp.json()
     assert AccessControl.objects.count() == 1
 
@@ -348,8 +350,34 @@ def test_register_entry_idempotency_conflict_on_different_payload(
     }
 
     first_resp = client.post("/entries/", json=first_payload, headers=headers)
-    assert first_resp.status_code == 201
+    assert first_resp.status_code == 403
 
     conflict_resp = client.post("/entries/", json=second_payload, headers=headers)
     assert conflict_resp.status_code == 409
+    assert AccessControl.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_entry_denied_without_employee_model(client, staff_user, gym_setup):
+    """An authenticated user with Django permission alone is not an Employee."""
+    token = _create_token(staff_user.pk)
+    response = client.post(
+        "/entries/",
+        json={"dni_nie": "87654321X", "venue_id": gym_setup["active_venue"].id},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+    assert AccessControl.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_entry_denied_without_contract_model(client, staff_headers, gym_setup):
+    """A missing Contract model must never grant access by default."""
+    response = client.post(
+        "/entries/",
+        json={"dni_nie": "87654321X", "venue_id": gym_setup["active_venue"].id},
+        headers=staff_headers,
+    )
+    assert response.status_code == 403
+    assert response.json()["result"] == "denied"
     assert AccessControl.objects.count() == 1

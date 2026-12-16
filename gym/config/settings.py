@@ -112,7 +112,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": str(BASE_DIR) + os.sep + "db.sqlite3",
+            "NAME": str(BASE_DIR) + os.sep + "data" + os.sep + "db.sqlite3",
         }
     }
 

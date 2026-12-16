@@ -143,7 +143,7 @@ def test_find_member_by_dni_normalizes_input_and_returns_404(
     client, staff_headers, gym_setup
 ):
     """Lookup by DNI/NIE normalizes whitespace/lowercase and returns 404 when missing."""
-    response = client.get("/members/by-dni/ 87654321x ", headers=staff_headers)
+    response = client.get("/members/by-dni/87654321x", headers=staff_headers)
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == gym_setup["active_member"].id

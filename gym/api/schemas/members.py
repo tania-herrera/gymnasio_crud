@@ -1,75 +1,75 @@
 from datetime import date
 from typing import Optional
-
 from api.schemas.persons import PersonOut
-from ninja import Schema
+from api.models import Member
+from ninja import (
+    ModelSchema,
+    Schema,
+)  # ModelSchema used by MemberSchema, MemberDetailOut, MemberListOut
 from pydantic import Field
 
 
 class MemberCreateIn(Schema):
-    """Member Create Schema
+    """Schema for creating a Member.
 
-    Args:
-        Schema (object): Parent class for all schemas.
+    When the Person already exists and has a user account, only dni_nie and
+    venue_id are required. The remaining fields are needed only when creating
+    a new Person inline.
     """
 
     dni_nie: str
     venue_id: int
+    first_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    last_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    date_of_birth: Optional[date] = None
+    address: str = Field(default="", max_length=255)
+    email: Optional[str] = Field(default=None, min_length=1, max_length=254)
+    phone: str = Field(default="", max_length=30)
 
 
-class MemberSchema(Schema):
-    """Member Schema
+class MemberSchema(ModelSchema):
+    """Member Schema for create responses."""
 
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
-
-    id: Optional[int] = None
     person_id: int
     venue_id: int
-    status: bool = True
+
+    class Meta:
+        model = Member
+        fields = ["id", "status"]
 
 
-class MemberDetailOut(Schema):
-    """Member Detail Output Schema
+class MemberDetailOut(ModelSchema):
+    """Member Detail Output Schema"""
 
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
-
-    id: int
-    venue_id: int
-    status: bool
     person: PersonOut
+
+    class Meta:
+        model = Member
+        fields = "__all__"
 
 
 class MemberUpdateIn(Schema):
-    """Member Update Schema
+    """Schema for updating a Member and its linked Person profile."""
 
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
-
-    dni_nie: Optional[str] = None
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    date_of_birth: Optional[date] = None
-    address: Optional[str] = None
-    email: Optional[str] = None
-    phone: Optional[str] = None
     venue_id: Optional[int] = None
+    dni_nie: Optional[str] = Field(default=None, min_length=1, max_length=20)
+    first_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    last_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    date_of_birth: Optional[date] = None
+    address: Optional[str] = Field(default=None, max_length=255)
+    email: Optional[str] = Field(default=None, min_length=1, max_length=254)
+    phone: Optional[str] = Field(default=None, max_length=30)
 
 
-class MemberListOut(Schema):
-    """Member List Output Schema
+class MemberListOut(ModelSchema):
+    """Member List Output Schema"""
 
-    Args:
-        Schema (object): Parent class for all schemas.
-    """
+    class Meta:
+        model = Member
+        fields = "__all__"
 
-    id: int
-    first_name: str = Field(..., alias="person.first_name")
-    last_name: str = Field(..., alias="person.last_name")
-    dni_nie: str = Field(..., alias="person.dni_nie")
-    venue_id: int
-    venue_name: str = Field(..., alias="venue.name")
+
+class ErrorResponse(Schema):
+    """Standard error detail Response Schema"""
+
+    detail: str

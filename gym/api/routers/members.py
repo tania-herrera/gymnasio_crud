@@ -2,13 +2,16 @@
 
 from typing import Optional
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from ninja import Router, Status
 from ninja.errors import HttpError
 from ninja.pagination import paginate
 
 from api.models import Member, Person, Venue
 from api.schemas.members import (
+    ErrorResponse,
     MemberCreateIn,
     MemberDetailOut,
     MemberListOut,
@@ -17,15 +20,20 @@ from api.schemas.members import (
 )
 from api.validators import normalize_dni_nie
 
+User = get_user_model()
+
 router = Router()
 
 
 @router.post(
     "/",
-    response={200: MemberSchema, 201: MemberSchema},
+    response={201: MemberSchema, 200: MemberSchema},
     summary="Register a member",
     description=(
-        "Create a Member profile for an existing Person linked to a Django account."
+        "Create a Member. If the Person already exists and has a user account, "
+        "only dni_nie and venue_id are required. If the Person does not exist, "
+        "first_name, last_name, date_of_birth and email are also required. "
+        "Repeating the same request is idempotent (returns 200 on subsequent calls)."
     ),
 )
 def create_member(request, payload: MemberCreateIn):
@@ -33,53 +41,54 @@ def create_member(request, payload: MemberCreateIn):
         raise HttpError(400, "Venue does not exist")
 
     dni_nie = normalize_dni_nie(payload.dni_nie)
+    existing_person = Person.objects.filter(dni_nie=dni_nie).first()
+
+    if existing_person:
+        if not existing_person.user_id:
+            raise HttpError(409, "Person has no linked account")
+        existing_member = Member.objects.filter(person=existing_person).first()
+        if existing_member:
+            return Status(200, existing_member)
+        member = Member.objects.create(person=existing_person, venue_id=payload.venue_id)
+        return Status(201, member)
+
+    # New person — all fields required
+    if not all([payload.first_name, payload.last_name, payload.date_of_birth, payload.email]):
+        raise HttpError(422, "first_name, last_name, date_of_birth and email are required for new members")
 
     try:
         with transaction.atomic():
-            try:
-                person = Person.objects.select_for_update().get(dni_nie=dni_nie)
-            except Person.DoesNotExist:
-                raise HttpError(
-                    404,
-                    "Person not found. Complete account and personal registration first.",
-                )
-
-            if person.user_id is None:
-                raise HttpError(
-                    409,
-                    "Person must be linked to a Django account before member registration.",
-                )
-
-            existing = Member.objects.filter(person=person).first()
-            if existing is not None:
-                if existing.venue_id == payload.venue_id:
-                    return Status(200, existing)
-                raise HttpError(
-                    409,
-                    "This person already has a member profile for another venue.",
-                )
-
-            member = Member.objects.create(
-                person=person,
-                venue_id=payload.venue_id,
+            user = User.objects.create_user(
+                username=dni_nie.lower(),
+                email=payload.email,
             )
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+            person = Person.objects.create(
+                user=user,
+                dni_nie=dni_nie,
+                first_name=payload.first_name,
+                last_name=payload.last_name,
+                date_of_birth=payload.date_of_birth,
+                address=payload.address,
+                email=payload.email,
+                phone=payload.phone,
+            )
+            member = Member.objects.create(person=person, venue_id=payload.venue_id)
     except IntegrityError:
-        existing = Member.objects.filter(person__dni_nie=dni_nie).first()
-        if existing is not None and existing.venue_id == payload.venue_id:
-            return Status(200, existing)
-        raise HttpError(409, "A member profile already exists for this person.")
+        raise HttpError(409, "A person with this DNI/NIE already exists")
 
     return Status(201, member)
 
 
 @router.get(
-    "/by-dni/{dni_nie}",
+    "/by-dni/{dni}",
     response={200: MemberDetailOut},
-    summary="Find a member by DNI/NIE",
-    description="Identify a member profile by normalized DNI/NIE (PERSON -> MEMBER).",
+    summary="Get a member by DNI/NIE",
+    description="Look up a member by DNI/NIE. Input is normalized (uppercase, no spaces or hyphens).",
 )
-def get_member_by_dni(request, dni_nie: str):
-    normalized = normalize_dni_nie(dni_nie)
+def get_member_by_dni(request, dni: str):
+    normalized = normalize_dni_nie(dni)
     try:
         member = Member.objects.select_related("person").get(person__dni_nie=normalized)
     except Member.DoesNotExist:
@@ -166,3 +175,23 @@ def list_members(
     if venue_id is not None:
         members = members.filter(venue_id=venue_id)
     return members
+
+
+@router.patch(
+    "/{member_id}/deactivate",
+    response={200: MemberDetailOut, 404: ErrorResponse},
+    summary="Deactivate a member (logical deletion)",
+    description=(
+        "Marks a member as inactive (status=False) without deleting the member, "
+        "person, or any historical contracts, payments, bookings, or access logs. "
+        "This operation is idempotent."
+    ),
+)
+@transaction.atomic
+def deactivate_member(request, member_id: int):
+    member = get_object_or_404(Member.objects.select_related("person"), id=member_id)
+    if member.status:
+        member.status = False
+        member.save(update_fields=["status"])
+
+    return Status(200, member)

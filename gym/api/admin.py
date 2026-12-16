@@ -1,33 +1,23 @@
-"""Django admin configuration for Gym REST API models."""
+"""Register Models into the Django Admin site for the gym API."""
 
 from django.contrib import admin
+from django.contrib.auth.models import Group, User  # noqa: F401 — registered by auth
 
-from .models import Company, Member, MemberEntry, Person, Venue
+from api.models import Company, Venue
 
 
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "tax_id", "currency", "status")
+    list_display = ("name", "tax_id", "city", "province", "currency", "status")
+    list_filter = ("city", "province", "status")
+    search_fields = ("name", "tax_id")
+    ordering = ("-status",)
+    readonly_fields = ("currency",)
 
 
 @admin.register(Venue)
 class VenueAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "company", "city", "status")
-
-
-@admin.register(Person)
-class PersonAdmin(admin.ModelAdmin):
-    list_display = ("id", "dni_nie", "first_name", "last_name", "status")
-    search_fields = ("dni_nie", "first_name", "last_name")
-
-
-@admin.register(Member)
-class MemberAdmin(admin.ModelAdmin):
-    list_display = ("id", "person", "venue", "status")
-    list_filter = ("status", "venue")
-
-
-@admin.register(MemberEntry)
-class MemberEntryAdmin(admin.ModelAdmin):
-    list_display = ("id", "member", "venue", "entry_datetime")
-    list_filter = ("venue",)
+    list_display = ("name", "company_id", "city", "province", "zip_code", "phone")
+    list_filter = ("city", "province", "status")
+    search_fields = ("name", "company__name")
+    ordering = ("-status",)

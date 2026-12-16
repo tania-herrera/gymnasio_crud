@@ -29,4 +29,7 @@ jobs:
 
     - name: Run Tests
       working-directory: gym
+      env:
+        SECRET_KEY: ${{ secrets.SECRET_KEY || 'django-insecure-ci-only-not-for-production' }}
+        DEBUG: "True"
       run: uv run pytest tests/ -q

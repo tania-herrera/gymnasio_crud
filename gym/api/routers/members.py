@@ -5,8 +5,6 @@ from typing import Optional
 from django.db import IntegrityError, transaction
 from ninja import Router, Status
 from ninja.errors import HttpError
-
-# listados y filtros
 from ninja.pagination import paginate
 
 from api.models import Member, Person, Venue
@@ -18,7 +16,6 @@ from api.schemas.members import (
     MemberUpdateIn,
 )
 from api.validators import normalize_dni_nie
-
 
 router = Router()
 
@@ -73,6 +70,21 @@ def create_member(request, payload: MemberCreateIn):
         raise HttpError(409, "A member profile already exists for this person.")
 
     return Status(201, member)
+
+
+@router.get(
+    "/by-dni/{dni_nie}",
+    response={200: MemberDetailOut},
+    summary="Find a member by DNI/NIE",
+    description="Identify a member profile by normalized DNI/NIE (PERSON -> MEMBER).",
+)
+def get_member_by_dni(request, dni_nie: str):
+    normalized = normalize_dni_nie(dni_nie)
+    try:
+        member = Member.objects.select_related("person").get(person__dni_nie=normalized)
+    except Member.DoesNotExist:
+        raise HttpError(404, "Member not found")
+    return member
 
 
 @router.get(

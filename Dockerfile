@@ -14,6 +14,7 @@ RUN uv sync --frozen --no-dev --group mysql
 
 # Copiar el código de la aplicación
 COPY gym/ .
+COPY assets/ /assets/
 
 # Usuario no root
 RUN useradd --no-create-home --shell /bin/false appuser \

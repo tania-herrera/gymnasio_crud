@@ -7,7 +7,7 @@
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
-from ninja import Router
+from ninja import Router, Status
 from ninja.errors import HttpError
 
 from api.auth import _create_token
@@ -58,7 +58,7 @@ def login(request, data: LoginIn):
 
 @router.post("/register", auth=None, response=TokenOut)
 def register(request, data: RegisterIn):
-    """Register a User and optionally create or link its Person record.
+    """Register a User and optionally create a new Person record.
 
     Args:
         request (object): Request for register a User
@@ -83,35 +83,21 @@ def register(request, data: RegisterIn):
 
             if data.person is not None:
                 dni_nie = normalize_dni_nie(data.person.dni_nie)
-                person = (
-                    Person.objects.select_for_update().filter(dni_nie=dni_nie).first()
-                )
-
-                if person is not None:
-                    if person.user_id is not None:
-                        raise HttpError(
-                            409,
-                            "This person is already linked to a Django account. "
-                            "Use the existing account instead.",
-                        )
-                    if person.email.casefold() != data.email.casefold():
-                        raise HttpError(
-                            409,
-                            "The email must match the existing person record.",
-                        )
-                    person.user = user
-                    person.save(update_fields=["user"])
-                else:
-                    Person.objects.create(
-                        user=user,
-                        dni_nie=dni_nie,
-                        first_name=data.person.first_name,
-                        last_name=data.person.last_name,
-                        date_of_birth=data.person.date_of_birth,
-                        address=data.person.address,
-                        email=data.email,
-                        phone=data.person.phone,
+                if Person.objects.filter(dni_nie=dni_nie).exists():
+                    raise HttpError(
+                        409,
+                        "Person already exists. Log in or contact reception.",
                     )
+                Person.objects.create(
+                    user=user,
+                    dni_nie=dni_nie,
+                    first_name=data.person.first_name,
+                    last_name=data.person.last_name,
+                    date_of_birth=data.person.date_of_birth,
+                    address=data.person.address,
+                    email=data.email,
+                    phone=data.person.phone,
+                )
     except IntegrityError:
         raise HttpError(
             409,
@@ -119,3 +105,39 @@ def register(request, data: RegisterIn):
         )
 
     return TokenOut(access_token=_create_token(user.pk))
+
+
+@router.post("/link-person", response={204: None})
+def link_person(request, data: RegisterIn):
+    """Link a new account without issuing a token to the operator."""
+    if not request.auth.has_perm("api.change_person"):
+        raise HttpError(403, "Permission to change a person is required.")
+    if data.person is None:
+        raise HttpError(400, "Person data is required.")
+
+    dni_nie = normalize_dni_nie(data.person.dni_nie)
+    try:
+        with transaction.atomic():
+            person = Person.objects.select_for_update().filter(dni_nie=dni_nie).first()
+            if person is None:
+                raise HttpError(404, "Person not found.")
+            if person.user_id is not None:
+                raise HttpError(409, "This person already has an account.")
+            if person.email.casefold() != data.email.casefold():
+                raise HttpError(409, "The email must match the existing person record.")
+            if User.objects.filter(username=data.username).exists():
+                raise HttpError(400, "Username already exists")
+
+            person.user = User.objects.create_user(
+                username=data.username,
+                email=data.email,
+                password=data.password,
+            )
+            person.save(update_fields=["user"])
+    except IntegrityError:
+        raise HttpError(
+            409,
+            "The account or person record conflicts with an existing record.",
+        )
+
+    return Status(204, None)

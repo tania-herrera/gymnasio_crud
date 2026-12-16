@@ -95,11 +95,12 @@ def test_create_member_invalid_venue(client, auth_headers, member_payload):
     assert response.status_code == 400
 
 
-def test_create_member_duplicate_dni(client, auth_headers, member, member_payload):
-    """POST /members/ returns 409 when DNI/NIE already exists."""
+def test_create_member_existing_person_returns_idempotent(client, auth_headers, member, member_payload):
+    """POST /members/ with the DNI of an existing member returns 200 and the existing member."""
     payload = {**member_payload, "dni_nie": member.person.dni_nie}
     response = client.post("/members/", json=payload, headers=auth_headers)
-    assert response.status_code == 409
+    assert response.status_code == 200
+    assert response.json()["id"] == member.pk
 
 
 def test_create_member_missing_required_field(client, auth_headers, member_payload):

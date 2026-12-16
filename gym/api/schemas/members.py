@@ -10,15 +10,20 @@ from pydantic import Field
 
 
 class MemberCreateIn(Schema):
-    """Schema for creating a Member along with its Person profile."""
+    """Schema for creating a Member.
+
+    When the Person already exists and has a user account, only dni_nie and
+    venue_id are required. The remaining fields are needed only when creating
+    a new Person inline.
+    """
 
     dni_nie: str
     venue_id: int
-    first_name: str = Field(min_length=1, max_length=100)
-    last_name: str = Field(min_length=1, max_length=150)
-    date_of_birth: date
+    first_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    last_name: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    date_of_birth: Optional[date] = None
     address: str = Field(default="", max_length=255)
-    email: str = Field(min_length=1, max_length=254)
+    email: Optional[str] = Field(default=None, min_length=1, max_length=254)
     phone: str = Field(default="", max_length=30)
 
 

@@ -27,17 +27,34 @@ router = Router()
 
 @router.post(
     "/",
-    response={201: MemberSchema},
+    response={201: MemberSchema, 200: MemberSchema},
     summary="Register a member",
-    description="Create a Person and its Member profile.",
+    description=(
+        "Create a Member. If the Person already exists and has a user account, "
+        "only dni_nie and venue_id are required. If the Person does not exist, "
+        "first_name, last_name, date_of_birth and email are also required. "
+        "Repeating the same request is idempotent (returns 200 on subsequent calls)."
+    ),
 )
 def create_member(request, payload: MemberCreateIn):
     if not Venue.objects.filter(id=payload.venue_id).exists():
         raise HttpError(400, "Venue does not exist")
 
     dni_nie = normalize_dni_nie(payload.dni_nie)
-    if Person.objects.filter(dni_nie=dni_nie).exists():
-        raise HttpError(409, "A person with this DNI/NIE already exists")
+    existing_person = Person.objects.filter(dni_nie=dni_nie).first()
+
+    if existing_person:
+        if not existing_person.user_id:
+            raise HttpError(409, "Person has no linked account")
+        existing_member = Member.objects.filter(person=existing_person).first()
+        if existing_member:
+            return Status(200, existing_member)
+        member = Member.objects.create(person=existing_person, venue_id=payload.venue_id)
+        return Status(201, member)
+
+    # New person — all fields required
+    if not all([payload.first_name, payload.last_name, payload.date_of_birth, payload.email]):
+        raise HttpError(422, "first_name, last_name, date_of_birth and email are required for new members")
 
     try:
         with transaction.atomic():
@@ -62,6 +79,21 @@ def create_member(request, payload: MemberCreateIn):
         raise HttpError(409, "A person with this DNI/NIE already exists")
 
     return Status(201, member)
+
+
+@router.get(
+    "/by-dni/{dni}",
+    response={200: MemberDetailOut},
+    summary="Get a member by DNI/NIE",
+    description="Look up a member by DNI/NIE. Input is normalized (uppercase, no spaces or hyphens).",
+)
+def get_member_by_dni(request, dni: str):
+    normalized = normalize_dni_nie(dni)
+    try:
+        member = Member.objects.select_related("person").get(person__dni_nie=normalized)
+    except Member.DoesNotExist:
+        raise HttpError(404, "Member not found")
+    return member
 
 
 @router.get(

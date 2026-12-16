@@ -5,8 +5,7 @@ import json
 from datetime import datetime
 
 from django.apps import apps
-from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from ninja import Header, Router, Status
 from ninja.errors import HttpError
@@ -21,8 +20,6 @@ from api.schemas.access_control import (
 from api.validators import normalize_dni_nie
 
 router = Router(tags=["Access Control"])
-
-IDEMPOTENCY_TTL_SECONDS = 60 * 60 * 24  # 24 hours
 
 
 def _authorize_reception_operator(user) -> None:
@@ -138,6 +135,19 @@ def _compute_payload_fingerprint(payload: AccessControlIn) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _replay_entry(entry: AccessControl, fingerprint: str):
+    """Replay the original result, or reject reuse with a different payload."""
+    if entry.request_fingerprint != fingerprint:
+        raise HttpError(
+            409, "Idempotency-Key has already been used with a different payload."
+        )
+    status_code = 201 if entry.result == AccessControl.AccessResult.ALLOWED else 403
+    return Status(
+        status_code,
+        _serialize_access_control(entry, detail=entry.denial_detail),
+    )
+
+
 @router.post(
     "/",
     response={
@@ -161,27 +171,20 @@ def register_member_entry(
 ):
     _authorize_reception_operator(request.auth)
 
-    cache_key = None
+    cleaned_key = None
     fingerprint = None
-
     if idempotency_key is not None:
         cleaned_key = idempotency_key.strip()
         if not cleaned_key:
             raise HttpError(422, "Idempotency-Key header cannot be blank.")
-        cache_key = f"idempotency:access_control:{cleaned_key}"
+        if len(cleaned_key) > 255:
+            raise HttpError(422, "Idempotency-Key header is too long.")
         fingerprint = _compute_payload_fingerprint(payload)
-        cached_entry = cache.get(cache_key)
-
-        if cached_entry is not None:
-            if cached_entry["fingerprint"] != fingerprint:
-                raise HttpError(
-                    409,
-                    "Idempotency-Key has already been used with a different payload.",
-                )
-            return Status(
-                cached_entry["status_code"],
-                AccessControlOut(**cached_entry["response"]),
-            )
+        previous = AccessControl.objects.select_related("member__person").filter(
+            registered_by=request.auth, idempotency_key=cleaned_key
+        ).first()
+        if previous is not None:
+            return _replay_entry(previous, fingerprint)
 
     normalized_dni = normalize_dni_nie(payload.dni_nie)
     person = Person.objects.filter(dni_nie=normalized_dni).first()
@@ -204,28 +207,31 @@ def register_member_entry(
         else AccessControl.AccessResult.DENIED
     )
 
-    with transaction.atomic():
-        entry = AccessControl.objects.create(
-            member=member,
-            registered_by=request.auth,
-            venue=venue,
-            access_method=AccessControl.AccessMethod.MANUAL,
-            access_date=access_date,
-            result=result,
-        )
+    try:
+        with transaction.atomic():
+            entry = AccessControl.objects.create(
+                member=member,
+                registered_by=request.auth,
+                venue=venue,
+                access_method=AccessControl.AccessMethod.MANUAL,
+                access_date=access_date,
+                result=result,
+                idempotency_key=cleaned_key,
+                request_fingerprint=fingerprint,
+                denial_detail=reason,
+            )
+    except IntegrityError:
+        # A concurrent request may have committed the same key first.
+        if cleaned_key is None:
+            raise
+        previous = AccessControl.objects.select_related("member__person").filter(
+            registered_by=request.auth, idempotency_key=cleaned_key
+        ).first()
+        if previous is None:
+            raise
+        return _replay_entry(previous, fingerprint)
 
     status_code = 201 if allowed else 403
     out_schema = _serialize_access_control(entry, detail=reason)
-
-    if cache_key is not None and fingerprint is not None:
-        cache.set(
-            cache_key,
-            {
-                "fingerprint": fingerprint,
-                "status_code": status_code,
-                "response": out_schema.model_dump(mode="json"),
-            },
-            timeout=IDEMPOTENCY_TTL_SECONDS,
-        )
 
     return Status(status_code, out_schema)

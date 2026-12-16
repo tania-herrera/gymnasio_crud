@@ -28,12 +28,34 @@ repos:
         pass_filenames: false
         types: [python]
 
-  # --- Tests rápidos (sin los de API, que necesitan BD) ---
+  - repo: local
+    hooks:
+      - id: check-pytest-selection
+        name: Comprobar selección de pruebas compartidas
+        entry: uv run --project gym python scripts/check_pytest_selection.py
+        language: system
+        pass_filenames: false
+        always_run: true
+
+  # Seleccionamos los archivos versionados para preservar la cobertura compartida.
+  # Incluimos las pruebas de todas las historias, también las que requieren BD.
+  # .gitignore no controla el descubrimiento de pytest. La selección explícita
+  # evita recopilar módulos auxiliares locales, que se ejecutan por separado
+  # con su configuración específica.
+  # Cada PR que añada archivos de pruebas compartidas debe actualizar esta lista.
   - repo: local
     hooks:
       - id: pytest-fast
-        name: pytest (core + config)
-        entry: uv run --project gym pytest -q
+        name: pytest (pruebas compartidas)
+        entry: >-
+          uv run --project gym pytest -q
+          gym/tests/test_auth.py
+          gym/tests/test_company.py
+          gym/tests/test_contract_status.py
+          gym/tests/test_config.py
+          gym/tests/test_instalment_plans.py
+          gym/tests/test_members.py
+          gym/tests/test_venue.py
         language: system
         pass_filenames: false
         types: [python]

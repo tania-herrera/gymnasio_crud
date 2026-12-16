@@ -8,7 +8,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("api", "0002_move_member_user_to_person"),
+        ("api", "0002_instalmentplan"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

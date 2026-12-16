@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -46,6 +47,7 @@ assert ("__debug__" in str(get_resolver().url_patterns)) == expected
     env = dict(os.environ, DEBUG=debug, DB_HOST="", PYTHON_DOTENV_DISABLED="1")
     subprocess.run(
         [sys.executable, "-c", script, str(available), str(enabled)],
+        cwd=Path(__file__).resolve().parents[1],
         env=env,
         check=True,
     )

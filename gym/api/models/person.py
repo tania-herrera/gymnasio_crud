@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
-
+from django.utils.translation import gettext_lazy as _
 
 class Person(models.Model):
     """Class representing a person.
@@ -21,19 +21,23 @@ class Person(models.Model):
         null=True,
         blank=True,  # una persona sin acceso al sistema puede no tener cuenta
         related_name="person",
+        verbose_name=_("User account"),
     )
-    dni_nie = models.CharField(max_length=20, unique=True)
-    first_name = models.CharField(max_length=100)
-    last_name = models.CharField(max_length=150)
-    date_of_birth = models.DateField()
-    address = models.CharField(max_length=255, blank=True)
-    email = models.EmailField()
-    phone = models.CharField(max_length=30, blank=True)
-    status = models.BooleanField(default=True)
+    dni_nie = models.CharField(max_length=20, unique=True, verbose_name=_("DNI/NIE"))
+    first_name = models.CharField(max_length=100, verbose_name=_("First name"))
+    last_name = models.CharField(max_length=150, verbose_name=_("Last name"))
+    date_of_birth = models.DateField(verbose_name=_("Date of birth"))
+    address = models.CharField(
+        max_length=255, blank=True, verbose_name=_("Physical Address")
+    )
+    email = models.EmailField(verbose_name=_("Email address"))
+    phone = models.CharField(max_length=30, blank=True, verbose_name=_("Phone number"))
+    status = models.BooleanField(default=True, verbose_name=_("Enabled/Disabled"))
 
     class Meta:
         db_table = "person"
-
+        verbose_name = _("Person")
+        verbose_name_plural = _("People")
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.dni_nie})"
 

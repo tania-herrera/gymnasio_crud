@@ -2,7 +2,7 @@
 
 from django.core.exceptions import ValidationError
 from django.db import models
-
+from django.utils.translation import gettext_lazy as _
 
 class Member(models.Model):
     """Class representing a member.
@@ -14,12 +14,17 @@ class Member(models.Model):
         models.Model: Member instance.
     """
 
-    person = models.OneToOneField("api.Person", on_delete=models.PROTECT)
-    venue = models.ForeignKey("api.Venue", on_delete=models.PROTECT)
-    status = models.BooleanField(default=True)
-
+    person = models.OneToOneField(
+        "api.Person", on_delete=models.PROTECT, verbose_name=_("Person")
+    )
+    venue = models.ForeignKey(
+        "api.Venue", on_delete=models.PROTECT, verbose_name=_("Venue")
+    )
+    status = models.BooleanField(default=True, verbose_name=_("Enabled/Disabled"))
     class Meta:
         db_table = "member"
+        verbose_name = _("Member")
+        verbose_name_plural = _("Members")
 
     def __str__(self):
         return f"{self.person} - {self.venue.name}"

@@ -8,8 +8,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gym_api_rest\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 22:22+0100\n"
-"PO-Revision-Date: 2026-12-12 10:24+0100\n"
+"POT-Creation-Date: 2026-12-16 21:38+0100\n"
+"PO-Revision-Date: 2026-12-16 21:48+0100\n"
 "Last-Translator: Leonardo J. Caballero G. <leonardocaballero@gmail.com>\n"
 "Language-Team: \n"
 "Language: es\n"
@@ -22,6 +22,26 @@ msgstr ""
 #: api/apps.py:31
 msgid "Gym REST API"
 msgstr "API REST Gimnasio"
+
+#: api/contract_status.py:9
+msgid "Pending payment"
+msgstr "Pago pendiente"
+
+#: api/contract_status.py:10
+msgid "Pending start"
+msgstr "Pendiente de empezar"
+
+#: api/contract_status.py:11
+msgid "Active"
+msgstr "Activo"
+
+#: api/contract_status.py:12
+msgid "Expired"
+msgstr "Expirado"
+
+#: api/contract_status.py:13
+msgid "Cancelled"
+msgstr "Cancelado"
 
 #: api/models/company.py:32
 msgid "Legal Name"
@@ -39,8 +59,7 @@ msgstr "CIF/NIF/NIE"
 msgid "Spanish tax identification number."
 msgstr "Número de identificación fiscal español."
 
-#: api/models/company.py:46
-#: api/models/venue.py:42
+#: api/models/company.py:46 api/models/person.py:31 api/models/venue.py:42
 msgid "Physical Address"
 msgstr "Dirección física"
 
@@ -48,8 +67,7 @@ msgstr "Dirección física"
 msgid "Enter the physical address of the company."
 msgstr "Introduzca la dirección física de la compañía."
 
-#: api/models/company.py:53
-#: api/models/venue.py:49
+#: api/models/company.py:53 api/models/venue.py:49
 msgid "City"
 msgstr "Ciudad"
 
@@ -57,8 +75,7 @@ msgstr "Ciudad"
 msgid "Enter the city where the company is located."
 msgstr "Introduzca la ciudad donde se encuentra la compañía."
 
-#: api/models/company.py:59
-#: api/models/venue.py:55
+#: api/models/company.py:59 api/models/venue.py:55
 msgid "Province"
 msgstr "Provincia"
 
@@ -66,8 +83,7 @@ msgstr "Provincia"
 msgid "Select the province where the company is located."
 msgstr "Seleccione la provincia donde se encuentra la compañía."
 
-#: api/models/company.py:66
-#: api/models/venue.py:62
+#: api/models/company.py:66 api/models/venue.py:62
 msgid "Zip code"
 msgstr "Código postal"
 
@@ -75,18 +91,15 @@ msgstr "Código postal"
 msgid "Enter the zip code of the company."
 msgstr "Introduzca el código postal de la compañía."
 
-#: api/models/company.py:73
-#: api/models/venue.py:75
+#: api/models/company.py:73 api/models/person.py:34 api/models/venue.py:75
 msgid "Phone number"
 msgstr "Número de teléfono"
 
-#: api/models/company.py:74
-#: api/models/venue.py:76
+#: api/models/company.py:74 api/models/venue.py:76
 msgid "Enter a Spanish phone number, for example +34 912 345 678."
 msgstr "Introduzca un número de teléfono español, por ejemplo +34 912 345 678."
 
-#: api/models/company.py:79
-#: api/models/venue.py:68
+#: api/models/company.py:79 api/models/person.py:33 api/models/venue.py:68
 msgid "Email address"
 msgstr "Dirección de correo electrónico"
 
@@ -110,7 +123,7 @@ msgstr "Moneda"
 msgid "Currency used by the company."
 msgstr "Moneda utilizada por la compañía."
 
-#: api/models/company.py:100
+#: api/models/company.py:100 api/models/member.py:23 api/models/person.py:35
 #: api/models/venue.py:81
 msgid "Enabled/Disabled"
 msgstr "Habilitado/Deshabilitado"
@@ -119,22 +132,61 @@ msgstr "Habilitado/Deshabilitado"
 msgid "Enable or disable the company."
 msgstr "Habilite o deshabilite la compañía."
 
-#: api/models/company.py:106
-#: api/models/venue.py:29
+#: api/models/company.py:107 api/models/venue.py:29
 msgid "Company"
 msgstr "Compañía"
 
-#: api/models/company.py:107
+#: api/models/company.py:108
 msgid "Companies"
 msgstr "Compañías"
+
+#: api/models/member.py:18 api/models/person.py:39
+msgid "Person"
+msgstr "Persona"
+
+#: api/models/member.py:21 api/models/venue.py:88
+msgid "Venue"
+msgstr "Sede"
+
+#: api/models/member.py:26
+msgid "Member"
+msgstr "Socio"
+
+#: api/models/member.py:27
+msgid "Members"
+msgstr "Socios"
+
+#: api/models/person.py:24
+msgid "User account"
+msgstr "Cuenta de usuario"
+
+#: api/models/person.py:26
+msgid "DNI/NIE"
+msgstr "CIF/NIF/NIE"
+
+#: api/models/person.py:27
+msgid "First name"
+msgstr "Nombre"
+
+#: api/models/person.py:28
+msgid "Last name"
+msgstr "Apellido"
+
+#: api/models/person.py:29
+msgid "Date of birth"
+msgstr "Fecha de nacimiento"
+
+#: api/models/person.py:40
+msgid "People"
+msgstr "Personas"
 
 #: api/models/venue.py:30
 msgid "Select the company to which this venue belongs."
 msgstr "Seleccione la compañía a la que pertenece esta sede."
 
 #: api/models/venue.py:35
-msgid "Name"
-msgstr "Nombre"
+msgid "Nombre"
+msgstr ""
 
 #: api/models/venue.py:36
 msgid "Enter the name of the venue."
@@ -164,14 +216,13 @@ msgstr "Introduzca la dirección de correo electrónico de la sede."
 msgid "Enable or disable the venue."
 msgstr "Habilite o deshabilite la sede."
 
-#: api/models/venue.py:87
-msgid "Venue"
-msgstr "Sede"
-
-#: api/models/venue.py:88
+#: api/models/venue.py:89
 msgid "Venues"
 msgstr "Sedes"
 
 #: api/validators.py:21
 msgid "Enter a valid Spanish CIF."
 msgstr "Introduzca un CIF español válido."
+
+#~ msgid "Name"
+#~ msgstr "Nombre"

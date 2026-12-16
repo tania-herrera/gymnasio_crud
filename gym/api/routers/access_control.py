@@ -30,9 +30,6 @@ def _authorize_reception_operator(user) -> None:
     if user is None or not getattr(user, "is_authenticated", False):
         raise HttpError(401, "Authentication credentials were not provided.")
 
-    if getattr(user, "is_superuser", False) or user.has_perm("api.add_accesscontrol"):
-        return
-
     try:
         employee_model = apps.get_model("api", "Employee")
     except LookupError:
@@ -48,15 +45,13 @@ def _authorize_reception_operator(user) -> None:
             employee is not None
             and getattr(employee, "status", False)
             and getattr(employee.person, "status", False)
+            and user.has_perm("api.add_accesscontrol")
         ):
             return
         raise HttpError(
             403,
             "An active employee profile with access-control permissions is required.",
         )
-
-    if getattr(user, "is_staff", False):
-        return
 
     raise HttpError(
         403,
@@ -69,7 +64,7 @@ def _has_valid_active_contract(member: Member, access_date: datetime) -> bool:
     try:
         contract_model = apps.get_model("api", "Contract")
     except LookupError:
-        return True
+        return False
 
     contracts = contract_model.objects.filter(
         member_id=member.id,

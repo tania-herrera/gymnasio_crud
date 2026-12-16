@@ -7,6 +7,8 @@ from typing import Literal, Self
 from ninja import Schema
 from pydantic import AwareDatetime, Field, computed_field, model_validator
 
+from api.contract_status import ContractStatus
+
 
 class ContractPlanOut(Schema):
     id: int
@@ -31,7 +33,12 @@ class MemberContractOut(Schema):
     plan: ContractPlanOut
     start_date: AwareDatetime
     end_date: AwareDatetime
-    current_status: Literal["pending_start", "active", "expired", "cancelled"]
+    current_status: Literal[
+        ContractStatus.PENDING_START,
+        ContractStatus.ACTIVE,
+        ContractStatus.EXPIRED,
+        ContractStatus.CANCELLED,
+    ]
     payment: ContractPaymentOut | None
     cancellation: ContractCancellationOut | None
 
@@ -42,9 +49,15 @@ class MemberContractOut(Schema):
 
     @model_validator(mode="after")
     def require_cancellation_details(self) -> Self:
-        if self.current_status == "cancelled" and self.cancellation is None:
+        if (
+            self.current_status == ContractStatus.CANCELLED
+            and self.cancellation is None
+        ):
             raise ValueError("A cancelled contract requires cancellation details")
-        if self.current_status != "cancelled" and self.cancellation is not None:
+        if (
+            self.current_status != ContractStatus.CANCELLED
+            and self.cancellation is not None
+        ):
             raise ValueError(
                 "Only a cancelled contract can include cancellation details"
             )

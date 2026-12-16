@@ -8,6 +8,7 @@ from ninja.errors import HttpError
 from ninja.pagination import LimitOffsetPagination, paginate
 from pydantic import ValidationError
 
+from api.contract_status import ContractStatus
 from api.schemas.member_contracts import MemberContractOut
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ def register_member_contracts(
         events = history_model.objects.filter(contract_id=OuterRef("pk")).order_by(
             "-changed_at", "-pk"
         )
-        cancellations = events.filter(status="cancelled")
+        cancellations = events.filter(status=ContractStatus.CANCELLED)
         rows = (
             contract_model.objects.filter(member_id=member_id)
             .select_related("instalment_plan", "payment")

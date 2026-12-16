@@ -75,7 +75,9 @@ def test_missing_payment_is_represented_defensively(contract):
     assert result["formalization_date"] is None
 
 
-@pytest.mark.parametrize("status", ["pending_payment", "unknown", None])
+@pytest.mark.parametrize(
+    "status", ["pending_payment", "unknown", "ACTIVE", "cancelled ", None]
+)
 def test_invalid_current_status(contract, status):
     contract["current_status"] = status
     with pytest.raises(ValidationError, match="current_status"):
@@ -97,6 +99,12 @@ def test_cancelled_requires_event_details(contract):
 def test_output_schema_includes_formalization_date():
     schema = MemberContractOut.model_json_schema(mode="serialization")
     assert "formalization_date" in schema["required"]
+    assert schema["properties"]["current_status"]["enum"] == [
+        "pending_start",
+        "active",
+        "expired",
+        "cancelled",
+    ]
 
 
 def test_ninja_response_serializes_payment_and_formalization(contract):

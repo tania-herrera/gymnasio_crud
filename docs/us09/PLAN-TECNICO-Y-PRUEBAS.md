@@ -1,39 +1,27 @@
 # US-09 · Plan técnico y de pruebas
 
-> **Estado** · Contrato de trabajo autorizado para US-09 el 16/12/2026. Consulta ORM y operación HTTP verificadas con modelos auxiliares. Registro en producción pendiente.
+> **Estado en [e5d3dbc](https://github.com/tania-herrera/gymnasio_crud/commit/e5d3dbcd0759cc1df052a4609aeb0640603978da)** · La rama incluye los esquemas, la consulta ORM y la operación HTTP con modelos inyectados. La validación auxiliar posterior cubre SQLite y MySQL (§15). **La ruta aún no está registrada en la API del proyecto.**
+>
 > **Historia:** [Issue #24 · Consultar el estado de las cuotas de un socio](https://github.com/tania-herrera/gymnasio_crud/issues/24)
+>
 > **Rama:** `feat/US-09-consultar-contrataciones`
-> **Base de la rama:** `develop`, commit `18457fa68f21686ed94cb2ebef8d934ae462cc7b` (consulta del 15/12/2026).
-
-## Entorno de trabajo
-
-- **Sistema operativo local:** Ubuntu (Linux).
-- **Terminal/shell:** Bash.
-- Las instrucciones y comandos locales de este plan deben utilizar sintaxis Bash/Ubuntu. No asumir PowerShell.
-- Este dato describe el equipo de trabajo; no determina el sistema operativo de los contenedores ni el entorno de CI. Las versiones concretas de herramientas se anotarán solo después de verificarlas.
 
 ## 1. Objetivo
 
-Preparar el análisis técnico y la estrategia de pruebas de US-09 para implementar una consulta de solo lectura que devuelva las contrataciones de un socio, su plan, vigencia, estado actual y pago asociado, de acuerdo con la Issue #24 y los contratos compartidos.
-
-Este documento registra el trabajo específico de la historia. No sustituye la Issue, el Diagrama ER, Contratos de datos y API ni Diseño técnico.
+Consultar las contrataciones de un socio y devolver el plan, la vigencia, el estado actual y el pago asociado mediante una operación de solo lectura. El alcance se limita a la consulta. La formalización, el registro de pagos, la cancelación, las transiciones automáticas, el historial independiente de pagos y la exportación CSV quedan fuera de US-09.
 
 ## 2. Fuentes consultadas y jerarquía
 
-1. **Issue #24:** alcance y criterios de aceptación vigentes.
-2. **Wiki del proyecto en `gymnasio-wiki-sync`, rama `main`:** contratos CT-03, CT-04 y CT-05, Diagrama ER y Registro de decisiones.
-3. **Repositorio `gymnasio_crud`, rama `develop`:** estructura real del backend y convenciones existentes.
-4. **Rama de US-08:** referencia de trabajo separada; sus cambios no se consideran integrados en `develop`.
-5. **ZIP local de pruebas US-08:** referencia para preparar pruebas auxiliares locales; no se incorporan sus modelos ni datos a esta rama.
-
-La documentación de la Wiki es la referencia funcional y de datos; el código de `develop` es la referencia de implementación integrada. Una rama abierta no equivale a una funcionalidad integrada.
+- [Issue #24](https://github.com/tania-herrera/gymnasio_crud/issues/24) · Alcance y criterios de aceptación.
+- [Contratos de datos y API](https://github.com/tania-herrera/gymnasio_crud/wiki/Contratos-de-datos-y-API), [Diagrama ER](https://github.com/tania-herrera/gymnasio_crud/wiki/Diagrama%E2%80%90ER) y [Registro de decisiones](https://github.com/tania-herrera/gymnasio_crud/wiki/Registro-de-decisiones-del-proyecto) · Reglas funcionales y de datos, en especial CT-03, CT-04 y CT-05.
+- [Backend integrado en develop, 9a4e740](https://github.com/tania-herrera/gymnasio_crud/tree/9a4e74072c9f00603fb30ffd3530ef3e99c2d098/gym/api) · Referencia de arquitectura y convenciones para esta revisión. Las implementaciones de ramas pendientes se identifican en el apartado 10.
 
 ## 3. Contrato funcional aplicable
 
 - El socio se identifica mediante `MEMBER.id`.
 - Las contrataciones se obtienen mediante `CONTRACT.member_id`.
 - El plan se obtiene mediante `CONTRACT.instalment_plan_id` → `INSTALMENT_PLAN.id`.
-- El pago se obtiene mediante `PAYMENT.contract_id` → `CONTRACT.id`; CT-04 establece como máximo un pago por contratación.
+- El pago se obtiene mediante `PAYMENT.contract_id` → `CONTRACT.id`. CT-04 establece como máximo un pago por contratación.
 - El estado actual procede del evento más reciente de `CONTRACT_STATUS_HISTORY`.
 - `CONTRACT` no debe incorporar un campo `status`.
 - La fecha de formalización se obtiene de `PAYMENT.payment_date`, cuando exista el pago confirmado.
@@ -48,31 +36,22 @@ La documentación de la Wiki es la referencia funcional y de datos; el código d
 
 Conforme a CT-03, es un estado inicial transitorio durante la formalización. Puede conservarse como primer evento histórico de una contratación confirmada, pero no es su estado actual. Si la formalización no se confirma, la transacción se revierte. US-09 debe obtener el estado actual del último evento histórico y no mostrar `pending_payment` como estado actual de una contratación formalizada.
 
-## 4. Estado técnico observado en la base de trabajo
+## 4. Estado técnico de la rama
 
-Consulta de `develop` del 15/12/2026:
+La rama partió de `develop` en `18457fa` el 15/12/2026. La incorporación de `9a4e740` mediante `0ed55f5` añadió `Member` y el listado de socios. El backend usa Django y Django Ninja con JWT global en [api.py](../../gym/api/api.py). Los routers de socios y sedes sirven de referencia para separar modelos, esquemas, operaciones y pruebas con `TestClient`.
 
-- Backend Django + Django Ninja.
-- La API se configura en `gym/api/api.py` y utiliza autenticación JWT.
-- La API registra routers de autenticación, compañías y sedes.
-- La estructura existente separa `gym/api/routers/`, `gym/api/schemas/` y `gym/api/models/`.
-- Se revisaron como ejemplos el router de sedes, sus esquemas y las pruebas con `ninja.testing.TestClient`.
-- En el árbol de `develop` consultado todavía no aparecen modelos ni routers de socios, contrataciones o historial de estados.
-
-La rama `feat/us-08-register-payment` existe, pero no está integrada en `develop`. En esa rama, el archivo `gym/api/models.py` consultado está vacío; el servicio y repositorio de pago trabajan con interfaces y un modelo inyectado. Por tanto, no se presupone que US-08 aporte ya los modelos compartidos que necesita US-09.
-
-**Consecuencia:** podemos preparar el diseño y los escenarios ahora. La implementación ORM definitiva y las pruebas de integración contra los modelos del proyecto deben ajustarse cuando los modelos reales estén disponibles en la rama de trabajo o se integre el contrato correspondiente. Esto no impide avanzar con datos auxiliares locales.
+El cambio de US-09 comprende los [esquemas de salida](../../gym/api/schemas/member_contracts.py), la [operación inyectable](../../gym/api/routers/member_contracts.py), sus [pruebas compartidas de serialización](../../gym/tests/test_member_contracts.py) y este plan. La integración depende de los modelos del apartado 10.
 
 ## 5. Contrato técnico de US-09
 
-La fotografía del apartado 4 es histórica. El merge local 0ed55f5 incluye 9a4e740 con Member y el listado de socios. Reutilizar el router, JWT, validación y paginador existentes para minimizar el impacto. Evitar capas, dependencias y cambios globales. Las decisiones siguientes se limitan a US-09. El PR #33 de WikiSync propone convenciones de respuesta, fechas, idempotencia y errores que siguen pendientes de acuerdo transversal.
+Las decisiones de este apartado se aplican a US-09. Se reutilizan la autenticación, las validaciones y la paginación existentes sin cambiar la configuración global. Las propuestas de respuesta, fechas, idempotencia y errores del [PR #33 de WikiSync](https://github.com/tania-herrera/gymnasio-wiki-sync/pull/33) siguen pendientes de acuerdo transversal.
 
 ### 5.1. Operación y contrato HTTP
 
 - La ruta funcional `GET /members/{member_id}/contracts` toma el prefijo de `config/urls.py`. Registrar `GET /api/members/{member_id}/contracts` sin cuerpo en el router de socios al integrar los modelos definitivos.
-- Heredar JWT. Antes de consultar los datos, validar con Django Ninja y Pydantic el identificador entero positivo `member_id` y los parámetros `limit` y `offset`. Comprobar que el socio existe antes de consultar sus contratos. Sin roles nuevos ni filtro implícito por socio activo.
+- Heredar JWT. Antes de consultar los datos, validar con Django Ninja y Pydantic el identificador entero positivo `member_id` y los parámetros `limit` y `offset`. Comprobar que el socio existe antes de consultar sus contratos. Se conserva la autenticación existente sin añadir roles ni filtrar por socio activo.
 - Filtrar por member_id y ordenar por id ascendente como el listado de socios. Usar `@paginate(LimitOffsetPagination, max_limit=10)`. Los parámetros opcionales son limit (entero positivo) y offset (entero desde 0, predeterminado 0).
-- Tamaño efectivo predeterminado y máximo de 10. Se respetan límites menores y los superiores se reducen automáticamente a 10. items contiene la página y count el total del socio antes del corte, incluso fuera de rango.
+- Tamaño efectivo predeterminado y máximo de 10. Se respetan límites menores y los superiores se reducen automáticamente a 10. `items` contiene la página y `count` el total del socio antes del corte, incluso fuera de rango.
 - Documentar en OpenAPI el recorte, orden, autenticación, respuesta y errores. El esquema auxiliar muestra limit=100 antes del recorte, sin máximo de entrada. Mantener el comportamiento nativo sin paginador personalizado.
 
 | Código | Situación |
@@ -88,13 +67,9 @@ Conservar `detail` de Ninja. Para 401 se espera "Unauthorized", para 404 "Member
 
 ### 5.2. Consulta y composición de datos
 
-La consulta tendrá que relacionar socio, contratación, plan, pago e historial de estados. El estado actual se resolverá a partir del evento más reciente de cada contratación. Para la cancelación se recuperará el evento `cancelled` y su observación.
+La consulta verifica la existencia del socio, filtra sus contrataciones y recupera el plan y el pago mediante `select_related`. Las subconsultas correlacionadas evitan multiplicar las filas por cada evento del historial. El paginador aplica el corte en SQL antes de serializar los elementos de la página.
 
-Se revisará la consulta ORM para evitar consultas repetidas innecesarias y duplicación de contrataciones por relaciones de uno-a-muchos. La técnica concreta (por ejemplo, `select_related`, `prefetch_related`, subconsultas o composición en Python) se elegirá después de inspeccionar los modelos reales y medir la consulta; no se impone aquí una arquitectura adicional.
-
-No se presupone que US-09 necesite un servicio o repositorio propio. Se seguirá la organización observada en el código integrado en `develop` y en los PR revisados que correspondan a dependencias de esta historia. Un PR abierto puede aportar una referencia de implementación, pero no se tratará como funcionalidad integrada ni como convención definitiva hasta comprobar su estado y contenido.
-
-Seleccionar el evento por changed_at descendente y, en empate, id descendente tras confirmar las claves reales. No recalcular fechas ni estados. Recuperar la cancelación del evento correspondiente. No ocultar filas inconsistentes.
+El evento más reciente se selecciona por `changed_at` descendente y, en caso de empate, por clave primaria descendente. El mismo criterio identifica la cancelación. El desempate queda sujeto a la secuencia del modelo definitivo. La lectura conserva las fechas y los estados registrados, sin recalcularlos ni ocultar inconsistencias. La implementación actual no requiere un servicio ni un repositorio adicional.
 
 ### 5.3. Forma de la respuesta
 
@@ -130,20 +105,20 @@ Los esquemas propios de US-09 describen cada elemento. Ninja aporta la envoltura
 - `formalization_date` se obtiene de `PAYMENT.payment_date` cuando existe el pago confirmado. No representa una fecha independiente almacenada en `CONTRACT`.
 - `start_date` y `end_date` proceden de `CONTRACT`.
 - `current_status` procede del último evento de `CONTRACT_STATUS_HISTORY`.
-- `payment` representa el pago asociado, con los campos permitidos por el contrato. Su nulabilidad debe respetar las invariantes de formalización de CT-03 y CT-04; no se debe asumir que una contratación persistida sin pago sea un caso válido.
-- `cancellation` será `null` si no existe evento de cancelación. Si existe, incluirá los datos disponibles del evento `cancelled`, por ejemplo `changed_at` y `observation`.
+- `payment` representa el pago asociado, con los campos permitidos por el contrato. Su nulabilidad debe respetar las invariantes de formalización de CT-03 y CT-04. La representación defensiva no valida una formalización sin pago.
+- `cancellation` es `null` si no existe cancelación. El estado terminal `cancelled` exige `changed_at` y una `observation` con contenido. Los demás estados excluyen los datos de cancelación.
 
 El ER define start_date, end_date, payment_date y changed_at como DATETIME. Usar ISO 8601 con zona, sin forzar UTC. Si un modelo definitivo define una fecha simple, conservar YYYY-MM-DD. La duración se expresa en meses. Los importes Decimal se serializan como cadenas sin float ni escala impuesta. Una cancelación exige fecha y observación. En ausencia defensiva de pago se devuelven payment y formalization_date a null. Si la integración exige el pago y su ausencia impide cumplir el contrato, aplicar 5.4.
 
-### 5.4. Inconsistencias internas (pendiente de integración)
+### 5.4. Inconsistencias internas
 
-Los routers integrados usan HttpError (por ejemplo, el 404 de socios). No se identificó un manejador específico de inconsistencias en las rutas revisadas. Para un historial vacío, inválido o solo transitorio, registrar con logging.getLogger(__name__).error el tipo de incidencia y una referencia técnica mínima sin datos personales, tokens, observaciones ni cargas completas. Emitir `HttpError(500, "Internal server error")` con respuesta genérica `{"detail":"Internal server error"}`. Comprobar la invariante antes de serializar. No capturar indiscriminadamente errores, inventar estados, reparar registros ni emitir eventos. La ausencia permitida de campos opcionales no genera 500. No crear un manejador global.
+Un historial vacío, inválido o solo transitorio impide determinar el estado actual. Si una fila de la página incumple el esquema, la operación devuelve `HttpError(500, "Internal server error")` con `{"detail":"Internal server error"}`. Se utiliza el registro estándar del módulo sin añadir un manejador global. El registro técnico se limita a la clave primaria, la ubicación y el tipo de error. Se excluyen datos personales, tokens, observaciones y cargas completas. El tratamiento es local, sin capturas generales, reparaciones ni eventos nuevos. La ausencia permitida de campos opcionales no genera un 500.
 
 ### 5.5. Solo lectura e idempotencia
 
-US-09 es una consulta. No debe crear, actualizar ni eliminar contrataciones, pagos o eventos de historial; tampoco debe provocar transiciones de estado.
+US-09 es una consulta. No debe crear, actualizar ni eliminar contrataciones, pagos o eventos de historial. Tampoco debe provocar transiciones de estado.
 
-La idempotencia de esta operación GET se entiende como ausencia de efectos secundarios: repetir la misma consulta no modifica el estado del sistema. Si los datos de origen no cambian, las respuestas deben ser equivalentes. No se necesita una clave de idempotencia para esta lectura.
+El GET es idempotente porque repetir la consulta no modifica el estado del sistema. Si los datos de origen no cambian, las respuestas deben ser equivalentes. No se necesita una clave de idempotencia para esta lectura.
 
 La verificación incluirá comparar los registros relevantes antes y después de la consulta y comprobar que no aparecen nuevos pagos ni eventos en `CONTRACT_STATUS_HISTORY`.
 
@@ -179,71 +154,53 @@ La verificación incluirá comparar los registros relevantes antes y después de
 
 Los escenarios no sustituyen los criterios de aceptación de la Issue. Cualquier ajuste funcional deberá coordinarse con las fuentes responsables.
 
-## 7. Datos auxiliares locales: regla de aislamiento
+## 7. Aislamiento de las pruebas auxiliares
 
-Los datos ficticios necesarios para avanzar antes de disponer de todos los modelos reales se crearán únicamente en el equipo local.
-
-**No se subirán a GitHub ni se incluirán en commits o PR:**
-
-- registros ficticios;
-- fixtures con datos de prueba;
-- mocks y factories auxiliares;
-- modelos temporales de soporte;
-- configuraciones temporales de Django;
-- bases de datos SQLite generadas durante las pruebas.
-
-La estrategia local podrá adaptar el patrón utilizado en el material de US-08, previa revisión de sus archivos:
-
-1. Usar modelos auxiliares mínimos que representen las relaciones del ER vigente necesarias para US-09.
-2. Mantenerlos separados de `gym/api/models/` y de las migraciones de producción.
-3. Ejecutar las pruebas con configuración temporal y base SQLite en memoria o equivalente aislado.
-4. No conectarse a MySQL compartido ni modificar datos de desarrollo.
-5. Mantener los archivos auxiliares fuera del control de versiones: preferentemente fuera del repositorio o excluidos localmente mediante `.git/info/exclude`. No añadirlos al `.gitignore` compartido.
-6. Comprobar antes de cada commit que no se ha incluido ningún archivo local auxiliar.
-7. Distinguir resultados de pruebas auxiliares locales de las pruebas contra modelos reales, MySQL y CI.
-
-Los tests versionados de la funcionalidad definitiva deberán ejecutarse contra los modelos reales del proyecto. Los datos ficticios que se utilicen para esos tests se generarán en el entorno de pruebas, no se incorporarán como archivos de fixtures compartidos.
+Los modelos de soporte reproducen solo las relaciones necesarias del ER. Se mantienen separados de los modelos y migraciones de producción. Los datos se generan en bases efímeras sin conexión a entornos de desarrollo. Las configuraciones, fábricas, datos y pruebas que requieren estos modelos quedan fuera del repositorio y de la recopilación general de pytest. Los dobles unitarios autocontenidos y reproducibles en CI sí son compatibles con las pruebas compartidas.
 
 ## 8. Plan de trabajo
 
-- [x] Revisar Issue #24.
-- [x] Consultar el estado de `develop` y la estructura real del backend.
-- [x] Comprobar que US-08 sigue en una rama separada y no está integrada en `develop`.
-- [x] Crear la rama de trabajo de US-09 desde el commit inicial indicado de `develop`.
-- [x] Registrar el alcance funcional y los escenarios de prueba iniciales.
-- [x] Adaptar el aislamiento local de US-08 y mantener fuera de Git los auxiliares de US-09.
-- [ ] Contrastar modelos y relaciones cuando estén disponibles en la rama de trabajo o en `develop`.
-- [ ] Contrastar con el equipo los aspectos compartidos del contrato HTTP: endpoint, parámetros, esquema de respuesta, fechas y errores.
-- [x] Verificar en el listado de socios de `develop` la envoltura `items`/`count` y los parámetros `limit`/`offset`.
-- [x] Comprobar la paginación aislada en Ninja 1.8.0 y revisar OpenAPI.
-- [ ] Confirmar los tipos reales de los campos temporales y aplicar ISO 8601 con zona horaria solo a los campos fecha-hora.
-- [x] Concretar el contrato de US-09 y probar los esquemas de salida sin ORM.
-- [ ] Registrar en Contratos de datos y API los aspectos compartidos tras validación del equipo.
-- [x] Implementar consulta y operación reutilizables con modelos inyectados.
-- [ ] Conectar los modelos definitivos y registrar la operación en el router de socios.
-- [ ] Ejecutar pruebas unitarias, ORM y API que correspondan.
-- [ ] Verificar solo lectura, paginación e idempotencia.
-- [ ] Revisar diff y estado de Git para confirmar que no se incluyeron auxiliares locales.
-- [ ] Ejecutar CI y registrar resultados reales.
-- [ ] Solicitar revisión mediante PR hacia `develop`, cuando la implementación esté probada.
+- [x] Revisar la Issue #24, el ER, los contratos y las dependencias integradas. Definir los escenarios T09-01 a T09-25.
+- [x] Implementar los esquemas de salida, la consulta y la operación con modelos inyectados.
+- [x] Validar la serialización compartida, la paginación nativa y la compatibilidad con el listado de socios.
+- [x] Verificar en SQLite auxiliar las relaciones y la operación HTTP, incluidos JWT, errores, orden, idempotencia y ausencia de escrituras.
+- [x] Comprobar el aislamiento de los auxiliares, la regresión local y la CI pre-commit de la rama publicada.
+- [x] Validar la misma suite auxiliar en MySQL mediante Docker (apartado 15).
+- [x] Verificar el arranque limpio de Compose y las migraciones de la versión publicada en una pila temporal (§15).
+- [ ] Contrastar con el equipo los aspectos compartidos de la ruta, parámetros, respuesta, fechas, permisos y errores. Registrar los acuerdos en Contratos de datos y API.
+- [ ] Confirmar tipos, claves y relaciones de los modelos definitivos y registrar la operación en el router de socios.
+- [ ] Incorporar pruebas de integración versionadas y ejecutar la matriz aplicable con los modelos y migraciones reales en **SQLite y MySQL**, incluida la verificación de consultas y efectos secundarios.
+- [ ] Verificar la CI de integración y completar la revisión técnica antes de fusionar en `develop`.
 
-## 9. Evidencias y límites
+## 9. Resultados y límites de la evidencia
 
-- **ORM auxiliar (15/12/2026)**. 7/7 en 3,21 s con SQLite en memoria, config.settings_us09_test y tests/test_us09_orm_local.py. Relaciones socio, plan y sede, último estado, cancelación, socio sin contratos, representación sin pago, unicidad de pago y conteos estables. Solo modelos auxiliares.
+| Validación de referencia | Resultado | Alcance |
+|---|---|---|
+| Pruebas unitarias compartidas de US-09 | **15/15** | Esquemas, validación y serialización con Django Ninja, sin ORM ni ruta registrada. |
+| ORM auxiliar con SQLite en memoria | **7/7** | Relaciones, último estado, cancelación, socio sin contratos, pago opcional, unicidad y conteos estables. |
+| HTTP/ORM auxiliar con SQLite | **11/11** | Operación aislada con JWT y modelos inyectados. Incluye una comprobación de OpenAPI sin SQL. |
+| Contraste posterior en SQLite | **17/17** | Casos que acceden a datos con las comprobaciones ampliadas. Se omitió OpenAPI. |
+| Suite auxiliar en MySQL 8.4.13 | **18/18** | Los mismos 17 casos con datos y OpenAPI sin SQL. Véase §15. |
+| Paginación auxiliar | **12/12** | 24 solicitudes por pares sobre 23 elementos en memoria, sin base de datos. |
+| Arranque limpio de Compose | **19/19 migraciones aplicadas** | Modelos reales disponibles en `e5d3dbc`. Verifica servicios y esquema base, sin la ruta de US-09. |
+| Integración definitiva de US-09 | **Pendiente** | Requiere los cuatro modelos del §10, sus migraciones y la operación registrada en la API con pruebas en SQLite y MySQL. |
+| Regresión general local | **63/63** | Incluye las 15 pruebas compartidas. Excluye la suite auxiliar. |
+| [CI remota pre-commit #153](https://github.com/tania-herrera/gymnasio_crud/actions/runs/49697156119) | **Satisfactoria** | Ejecución por push en `e5d3dbc`. No valida los modelos auxiliares ni la integración definitiva. |
+
+La ejecución ORM auxiliar del 15/12/2026 duró 3,21 s. Los resultados corresponden a ejecuciones con coberturas solapadas y no se suman. Los apartados 10 y 11 conservan la evolución de las pruebas.
+
 - **Paginación aislada (16/12/2026)**. 12/12 escenarios con TestClient, 24 solicitudes repetidas por pares, 23 elementos. Sin parámetros, limit=10 y limit=100 devolvieron 10, limit=5 devolvió 5. Con offset 10, 20 y 30 se obtuvieron 10, 3 y 0 elementos respectivamente. HTTP 200 con count=23 y recorrido completo sin duplicados. HTTP 422 para limit 0, -1 o abc y offset -1 o abc. Respuestas estables y colección intacta, sin abrir la base de datos.
-- **OpenAPI auxiliar**. LimitOffsetPagination usa PAGINATION_PER_PAGE=100 y PAGINATION_MAX_LIMIT infinito. Input().limit es 100, la instancia carece de default_limit y aplica min(limit, max_limit). El esquema declara 200 con items y count como en socios, sin declarar el 422 observado. Véase 5.1. Evidencias locales de paginación y OpenAPI en `~/.local/share/gymnasio/us09/evidencias/2026-12-16-paginacion/` con SHA256SUMS. No versionar.
-- **Serialización (16/12/2026)**. 11 casos superados en tests/test_member_contracts.py con configuración Django aislada, sin ORM. Incluyen estados, cancelación, zona horaria, precisión, nulabilidad defensiva y fecha de formalización derivada. Cubren partes de T09-09 a T09-11 y T09-17 a T09-18, sin acreditar la selección de eventos ni el endpoint.
-- **Integración pendiente**. Confirmar modelos y relaciones de Contract, InstalmentPlan, Payment y ContractStatusHistory. Integrar la consulta real en el router de socios y validar JWT, errores, ausencia de escrituras, OpenAPI, MySQL y CI. Esta fase no modifica develop, no integra US-08 ni abre PR.
+- **OpenAPI auxiliar.** En Django Ninja 1.8.0, `PAGINATION_PER_PAGE=100` y `PAGINATION_MAX_LIMIT` es infinito. El esquema toma 100 de `Input().limit`. La instancia carece de `default_limit` y aplica `min(limit, max_limit)`. El esquema auxiliar declara 200 con `items` y `count`. El 422 observado debe quedar documentado en la ruta definitiva.
 
 ## 10. Revisión de dependencias y adaptación ORM (16/12/2026)
 
-En [develop, 9a4e740](https://github.com/tania-herrera/gymnasio_crud/tree/9a4e74072c9f00603fb30ffd3530ef3e99c2d098/gym/api/models) y en el worktree US-09 está disponible Member con id entero. Faltan las cuatro clases siguientes. Las ramas citadas sirven para preparar la consulta y no acreditan integración.
+En [develop, 9a4e740](https://github.com/tania-herrera/gymnasio_crud/tree/9a4e74072c9f00603fb30ffd3530ef3e99c2d098/gym/api/models) y en la rama US-09 está disponible Member con id entero. Faltan las cuatro clases siguientes. Las ramas citadas sirven para preparar la consulta y no acreditan integración.
 
 | Modelo | Evidencia y relación requerida |
 |---|---|
-| InstalmentPlan | [US-02, PR #40 abierto](https://github.com/tania-herrera/gymnasio_crud/pull/40), [modelo b7d8606](https://github.com/tania-herrera/gymnasio_crud/blob/b7d86067ea0eb88d2d3f3de15eb0a68befc7e527/gym/api/models/instalment_plan.py). PK automática BigAutoField en la migración del PR, name único, duration entero positivo en meses y price Decimal(10,2). Compatible con ContractPlanOut. No filtrar planes históricos por status. |
+| InstalmentPlan | [US-02, PR #40 en revisión](https://github.com/tania-herrera/gymnasio_crud/pull/40), [modelo b7d8606](https://github.com/tania-herrera/gymnasio_crud/blob/b7d86067ea0eb88d2d3f3de15eb0a68befc7e527/gym/api/models/instalment_plan.py). PK automática BigAutoField en la migración del PR, name único, duration entero positivo en meses y price Decimal(10,2). Compatible con ContractPlanOut. No filtrar planes históricos por status. |
 | Contract | Sin clase localizada. ER y CT-03 requieren id, FK member_id e instalment_plan_id (varias contrataciones por socio y por plan), start_date y end_date DATETIME. El protocolo de US-08 usa contract.instalment_plan.price. Confirmar nombres Django y DateTimeField con zona. No añadir status. |
-| Payment | [Repositorio de US-08, ee92541](https://github.com/tania-herrera/gymnasio_crud/blob/ee92541afbb6c0f7d417171a57dc6ae5a21e9a6a/gym/api/payment_repository.py) inyecta el modelo y espera contract_id único. [Servicio](https://github.com/tania-herrera/gymnasio_crud/blob/ee92541afbb6c0f7d417171a57dc6ae5a21e9a6a/gym/api/payment_service.py) usa amount Decimal y payment_date datetime con zona. Falta la clase con id, restricción de unicidad y acceso inverso para 0..1 pago por contrato (CT-04). |
+| Payment | [Repositorio de US-08, 79c7d92](https://github.com/tania-herrera/gymnasio_crud/blob/79c7d929d5c66ca6289177c38a752200de6f3de9/gym/api/repositories/payment_repository.py) inyecta el modelo y espera contract_id único. [Servicio](https://github.com/tania-herrera/gymnasio_crud/blob/79c7d929d5c66ca6289177c38a752200de6f3de9/gym/api/services/payment_service.py) usa amount Decimal y payment_date datetime con zona. Falta la clase con id, restricción de unicidad y acceso inverso para 0..1 pago por contrato (CT-04). |
 | ContractStatusHistory | Sin clase localizada. ER y CT-03/05 requieren id, FK contract_id (varios eventos), status, changed_at DATETIME y observation obligatoria en cancelled. Confirmar tipo temporal y PK de desempate. |
 
 No hay nombres inversos confirmados para las FK de Contract ni para pagos o eventos. El método has_contracts de US-02 recorre relaciones dinámicamente. No asumir related_name, OneToOneField ni nombres de tablas como atributos Python.
@@ -255,27 +212,25 @@ No hay nombres inversos confirmados para las FK de Contract ni para pagos o even
 3. Anotar con subconsultas correlacionadas por contract_id y OuterRef("pk") el estado del último evento ordenado por -changed_at, -id y los datos del último cancelled con el mismo orden. Evitar joins que multipliquen filas. Mantener el QuerySet ordenado por id hasta el corte del paginador. Comprobar el coste con páginas de uno y diez elementos.
 4. Validar las filas de la página antes de producir la respuesta. En T09-10 y T09-24 cubrir también cancelación contradictoria con el estado terminal. Aplicar el 500 y logging de 5.4 sin delegar el error HTTP en el validador del esquema. T09-12/13/20 deben verificar datos, eventos y SQL sin escrituras. Confirmar T09-17/18 con valores ORM reales y T09-23 con OpenAPI de la ruta definitiva.
 
-### Evidencia adicional de esquemas (sin ruta ni ORM)
+### Evolución de las pruebas de salida
 
-El contrato define cancelled como terminal. La selección de cuatro casos nuevos detectó tres fallos al aceptar cancellation con pending_start, active o expired. Se corrigió el validador para exigir coherencia en ambas direcciones. El cuarto caso utilizó NinjaAPI.create_response y verificó en el JSON la igualdad de formalization_date y payment.payment_date con su zona y los importes como cadenas. No se registró ninguna ruta.
-
-Resultado tras la corrección: 15/15 en tests/test_member_contracts.py (incluye los 11 anteriores). Se cargaron pyproject.toml, config.settings y los conftest normales con entorno vacío salvo PATH, PYTHON_DOTENV_DISABLED=1 y valores de prueba para SECRET_KEY, DEBUG y ALLOWED_HOSTS. Sin fixtures de base de datos. En esa fase quedaron pendientes la operación paginada, JWT, HTTP 500 y efectos secundarios. Véase el avance auxiliar del apartado 11.
+La primera ejecución aislada superó 11 casos sin ORM sobre estados, cancelación, zona horaria, precisión, nulabilidad y formalización, entre ellos T09-09 a T09-11 y T09-17 a T09-18 de forma parcial. El contrato define cancelled como terminal. La selección de cuatro casos nuevos detectó tres fallos al aceptar cancellation con pending_start, active o expired. Se corrigió el validador para exigir coherencia en ambas direcciones. El cuarto caso utilizó NinjaAPI.create_response y verificó en el JSON la igualdad de formalization_date y payment.payment_date con su zona y los importes como cadenas. No se registró ninguna ruta. Los cuatro casos se incorporaron a la suite compartida de 15. La comprobación de `formalization_date` en la respuesta paginada se realizó posteriormente con la API auxiliar.
 
 ## 11. Consulta y HTTP con dependencias auxiliares · 16/12/2026
 
 ### Contraste documental
 
-El enlace a WikiSync #50 respondió 404. La [PR #50 de código](https://github.com/tania-herrera/gymnasio_crud/pull/50) y la [PR #36 documental](https://github.com/tania-herrera/gymnasio-wiki-sync/pull/36) están abiertas. Se comparó [docs/wiki-editable/pendientes en f67eddc](https://github.com/tania-herrera/gymnasio-wiki-sync/tree/f67eddca8900d16b7c0e5c359e9da91235a9002e/docs/wiki-editable/pendientes), rama docs/pr50-person-user-member-impact, con [publicados de main](https://github.com/tania-herrera/gymnasio-wiki-sync/tree/main/docs/wiki-editable/publicados).
+El [PR #50 de código](https://github.com/tania-herrera/gymnasio_crud/pull/50) describe el cambio de cuenta entre persona y socio. El [PR #36 documental](https://github.com/tania-herrera/gymnasio-wiki-sync/pull/36) recoge la propuesta de actualización del ER y los contratos. La comparación se refiere al estado de ambos al revisar `e5d3dbc`. La referencia funcional sigue siendo la Wiki publicada del apartado 2.
 
-- Diagrama‐ER.md pasa de 0.6 a 0.7. Registro-de-decisiones-del-proyecto.md (base 1.3) aplica DEC-016 en la documentación de trabajo. La cuenta única y opcional pasa a Person y es obligatoria para el perfil Member. Member mantiene person_id único. En develop la cuenta todavía está en Member. La consulta depende de Member.pk y no de la cuenta del socio. JWT identifica al solicitante. La publicación y la integración del cambio siguen pendientes.
-- Contratos-de-datos-y-API.md 1.2 del 16/12 precisa CT-01 y CT-02 frente al 14/12. Se protegen nombre, duración y precio de planes contratados, se permite desactivar el plan y se excluye payment_frequency aunque aún figure en PR #40. US-09 consulta el plan histórico sin filtrar por status ni devolver payment_frequency.
+- El Diagrama ER pasa de 0.6 a 0.7. El registro de decisiones (base 1.3) aplica DEC-016 en la documentación de trabajo. La cuenta única y opcional pasa a Person y es obligatoria para el perfil Member. Member mantiene person_id único. En `develop` (9a4e740) la cuenta estaba en Member. La consulta depende de Member.pk y no de la cuenta del socio. JWT identifica al solicitante. En la revisión de referencia estaban pendientes la publicación y la integración de ese cambio.
+- La versión 1.2 de Contratos de datos y API del 16/12 precisa CT-01 y CT-02 frente al 14/12. Se protegen nombre, duración y precio de planes contratados, se permite desactivar el plan y se excluye payment_frequency aunque aún figure en PR #40. US-09 consulta el plan histórico sin filtrar por status ni devolver payment_frequency.
 - Se comprobó igualdad textual de CT-03 a CT-05. Las entidades de contratación, plan, pago e historial mantienen las relaciones y tipos necesarios. Sin cambios en vigencia, importes, formalización, estados ni cancelación para esta lectura.
 
 ### Implementación y aislamiento
 
-El módulo gym/api/routers/member_contracts.py expone register_member_contracts(router, member_model, contract_model, history_model). Siguiendo el modelo inyectado de US-08, la misma función sirve para pruebas e integración. No importa auxiliares ni se invoca desde la API de producción. La API local monta un Router bajo /api/members con JWTAuth heredado y el cliente de Ninja. La ruta relativa es /{member_id}/contracts.
+El módulo `gym/api/routers/member_contracts.py` expone `register_member_contracts(router, member_model, contract_model, history_model)`. Siguiendo el modelo inyectado de US-08, la misma función sirve para pruebas e integración. No importa auxiliares ni se invoca desde la API de producción. La API local monta un Router bajo /api/members con JWTAuth heredado y el cliente de Ninja. La ruta relativa es /{member_id}/contracts.
 
-Se reutilizaron sin cambios gym/us09_test_support/models.py y gym/config/settings_us09_test.py con SQLite en memoria sin migraciones auxiliares. Se amplió gym/tests/test_us09_orm_local.py conservando sus fábricas y siete pruebas. Los tres recursos siguen en .git/info/exclude. Person.user es obligatorio en los auxiliares, suficiente para las personas con perfil Member. No se simulan las altas. Los pagos ficticios de la prueba ORM igualan el precio del plan.
+Los entornos aislados usan SQLite en memoria o MySQL efímero, sin migraciones auxiliares. La persona con perfil de socio tiene cuenta en los datos de prueba. El alta de cuentas queda fuera de alcance. Los pagos de las pruebas ORM coinciden con el precio del plan.
 
 Suposiciones locales que deberán contrastarse:
 - Member y plan tienen relación inversa contracts. Contract tiene FK member, instalment_plan y venue. Solo se usan member_id e instalment_plan. Payment.contract es OneToOne con inversa payment. ContractStatusHistory.contract usa status_history, pero la consulta solo depende de contract_id.
@@ -283,21 +238,13 @@ Suposiciones locales que deberán contrastarse:
 - select_related carga plan y pago. Tres subconsultas correlacionadas seleccionan el estado y la fecha y observación del último cancelled, sin multiplicar filas. _ContractPageSource ofrece len y corte al paginador nativo para contar en SQL y validar exclusivamente las filas de la página. Un error en una fila de esa página falla la respuesta completa.
 - Los esquemas exigen texto no vacío en nombre del plan y observación de cancelación. Solo se captura ValidationError al construir la salida. Se registra PK, ubicación y tipo del fallo sin incluir valores ni trazas y se lanza HttpError(500, "Internal server error"). La ausencia permitida de pago da dos nulos.
 
-### Evidencia TDD local
+### Evolución de la validación auxiliar
 
-1. Fallo inicial por módulo ausente. Tras el registro inyectable pasaron tres pruebas de acceso, aislamiento, historial y pago opcional.
-2. Al añadir paginación, OpenAPI e inconsistencias hubo dos éxitos y cinco fallos esperados (cuatro errores de validación sin traducir y observación en blanco aceptada). Se corrigieron y se añadió la ausencia de nombre del plan.
-3. Resultado final en el entorno virtual del proyecto: **26 passed, 7 deselected**. Incluye las 15 pruebas de esquemas como regresión por cambios en dos campos y 11 casos locales de HTTP/ORM, no 26 pruebas de integración definitiva. Las siete pruebas ORM anteriores no se repitieron.
+La primera ejecución falló por la ausencia del módulo. Tras implementar el registro inyectable pasaron tres pruebas de acceso, aislamiento, historial y pago opcional. Al incorporar paginación, OpenAPI e inconsistencias hubo dos éxitos y cinco fallos. Cuatro errores de validación se propagaban sin traducirse a HTTP 500 y se aceptaba una observación en blanco. La corrección incluyó el rechazo de planes sin nombre.
 
-Desde gym en Bash, sin leer .env y con clave exclusivamente ficticia:
+La ejecución histórica con 26 casos superados reunió las 15 pruebas compartidas como regresión por cambios en dos campos y los 11 casos HTTP/ORM auxiliares del apartado 9. Los siete casos ORM previos quedaron fuera de esa ejecución.
 
-```bash
-env -i PATH="$PATH" PYTHON_DOTENV_DISABLED=1 SECRET_KEY=us09-placeholder-local-ephemeral-key-0000 DEBUG=False ALLOWED_HOSTS=localhost \
-  .venv/bin/python -B -m pytest -q -p no:cacheprovider --ds=config.settings_us09_test \
-  us09_test_support/member_contracts_orm_local.py tests/test_member_contracts.py -k 'us09_http or test_member_contracts' --tb=short
-```
-
-| Matriz | Evidencia en HTTP aislado con SQLite |
+| Matriz | Evidencia en HTTP aislado con SQLite y MySQL |
 |---|---|
 | T09-01 a 07, 14, 15, 16, 19, 22 | JWT válido, ausente e inválido, 401/404/422, socio vacío, separación entre socios, 23 contratos, orden y conteo. Tamaño omitido, 1, 100 y desplazamientos 10, 20, 30. |
 | T09-08 a 11, 17 y 18 | Historial transitorio, empate por PK, evento insertado después con fecha anterior, cancelación, zona, decimales, formalización igual al pago y representación defensiva sin pago. |
@@ -308,18 +255,18 @@ env -i PATH="$PATH" PYTHON_DOTENV_DISABLED=1 SECRET_KEY=us09-placeholder-local-e
 
 ### Paso a integración
 
-Confirmar las relaciones de §10 y adaptar select_related si cambia el acceso inverso de pago. Si se exige pago obligatorio, cambiar su tratamiento defensivo. Registrar una vez en el router de socios pasando Member, Contract y ContractStatusHistory definitivos. Trasladar las comprobaciones locales a pruebas versionadas con fábricas de modelos reales. Verificar en la API integrada la matriz completa, precisión temporal, seguridad, efectos secundarios y rendimiento de las subconsultas en MySQL y CI. El número de SELECT medido en SQLite no acredita el coste en MySQL. No se ha modificado la evidencia persistente anterior de paginación.
+Confirmar las relaciones de §10 y adaptar select_related si cambia el acceso inverso de pago. Si se exige pago obligatorio, cambiar su tratamiento defensivo. Registrar una vez en el router de socios pasando Member, Contract y ContractStatusHistory definitivos. Trasladar las comprobaciones locales a pruebas versionadas con fábricas de modelos reales. Verificar en la API integrada la matriz completa, precisión temporal, seguridad, efectos secundarios y rendimiento de las subconsultas en MySQL y CI. El recuento de SELECT en ambos motores no mide el coste de las subconsultas.
 
 ## 12. Propuestas de compatibilidad entre historias
 
-Material para revisión con responsables y posterior traslado a WikiSync. Las configuraciones Django sugeridas son locales a US-09 hasta que se acuerden. Si ya hay una implementación compatible, se conserva y se adapta la lectura de US-09. Referencias y revisiones exactas en §§10–11.
+Las configuraciones Django siguientes son propuestas de compatibilidad de US-09. Si ya existe una implementación compatible, se conserva y se adapta la lectura. Los apartados 10 y 11 identifican el código observado y las hipótesis de las pruebas.
 
 ### Fuentes y alcance
 
 1. **ER publicado 0.6 y CT-02 a CT-05**. Definen entidades, claves, cardinalidades, significado de los datos y transiciones. No fijan los nombres de los accesores Django. El ER 0.7 de trabajo conserva las relaciones necesarias para esta lectura.
 2. **Integrado en develop (9a4e740)**. Member, Person, Venue, JWT y router de socios. Reutilizar Member.pk y la autenticación existente.
 3. **Trabajo pendiente**. PR #50 de código y #36 documental sobre la cuenta, PR #40 sobre InstalmentPlan y rama de US-08 con servicio y repositorio de pago inyectable. No se localizaron Contract ni ContractStatusHistory definitivos.
-4. **Auxiliares**. Los nombres de §11 han funcionado con SQLite. Los cuatro SELECT medidos dependen del acceso uno a uno al pago. La prueba no acredita el rendimiento con MySQL.
+4. **Auxiliares**. Los nombres de §11 han funcionado con SQLite y MySQL. Los cuatro SELECT medidos dependen del acceso uno a uno al pago. La prueba no acredita el rendimiento con MySQL.
 5. **Propuestas**. Aplicar los siguientes criterios solo donde falte una implementación. Las referencias a _id son atributos de FK Django y columnas del ER. Declarar la relación como member, por ejemplo, evita generar member_id_id.
 
 ### US-03 y US-06 · Identificación de Member
@@ -331,7 +278,7 @@ Material para revisión con responsables y posterior traslado a WikiSync. Las co
 ### US-02 · InstalmentPlan y condiciones históricas
 
 - **Configuración y motivo.** Reutilizar id, name único, duration entero positivo en meses y price Decimal del plan. No filtrar por status ni depender de payment_frequency. Preservar el acceso histórico a planes desactivados.
-- **Evidencia y estado.** CT-02 y PR #40 abierto. El modelo propuesto usa DecimalField(10, 2). El esquema admite Decimal sin fijar una escala general.
+- **Evidencia y estado.** CT-02 y PR #40 en revisión. El modelo propuesto usa DecimalField(10, 2). El esquema admite Decimal sin fijar una escala general.
 - **Beneficia a** US-02, US-07, US-08 y US-09. **Adaptación.** Si cambian nombres, mapearlos a ContractPlanOut en la composición. Mantener la precisión real y comprobarla con el modelo integrado.
 
 ### US-07 · Contract y relaciones de formalización
@@ -356,7 +303,7 @@ contract = models.OneToOneField(Contract, on_delete=models.PROTECT, related_name
 ```
 
 - **Tipos.** amount Decimal compatible con price y payment_date DateTimeField con zona. Usar la fecha de pago confirmado para formalization_date. Los nulos defensivos del lector no autorizan formalizaciones sin pago. La transacción fallida debe revertirse conforme a CT-03.
-- **Evidencia y estado.** CT-04, servicio y repositorio ee92541 con contract_id único esperado. Modelo Payment pendiente. El auxiliar acredita unicidad y acceso inverso.
+- **Evidencia y estado.** CT-04, servicio y repositorio de US-08 (79c7d92) con contract_id único esperado. Modelo Payment pendiente. El auxiliar acredita unicidad y acceso inverso.
 - **Beneficia a** US-07, US-08, US-09 y US-10. **Adaptación.** Si la inversa cambia, ajustar conjuntamente select_related y la lectura del pago. Si hay FK con restricción única e inversa de colección, precargar pagos para la página o consultarlos en bloque por contract_id. Verificar la unicidad real y repetir T09-11, 18 y 25. Nunca elegir arbitrariamente el primero de varios pagos.
 
 ### US-07 y US-21 · ContractStatusHistory, estados y cancelación
@@ -369,72 +316,80 @@ events = ContractStatusHistory.objects.filter(contract_id=contract_id)
 latest = events.order_by("-changed_at", "-pk").first()
 ```
 
-- **Evidencia y estado.** CT-03 y CT-05, desempate y errores probados en SQLite. El ejemplo ilustra el criterio para un contrato. El listado de US-09 usa subconsultas correlacionadas para no consultar una vez por fila. El modelo definitivo sigue pendiente.
+- **Evidencia y estado.** CT-03 y CT-05, desempate y errores probados en SQLite y MySQL. El ejemplo ilustra el criterio para un contrato. El listado de US-09 usa subconsultas correlacionadas para no consultar una vez por fila. El modelo definitivo sigue pendiente.
 - **Beneficia a** US-07, US-08, US-09 y US-21. **Adaptación.** Si existe una secuencia de negocio autorizada, usarla como desempate en ambas subconsultas y en T09-08. Una inversa distinta no afecta a US-09. Si cambian los códigos internos, mapearlos explícitamente sin inventar estados. Comprobar la precisión temporal y el plan de ejecución por contract_id, changed_at e id en MySQL antes de proponer índices adicionales.
 
-## 13. Checklist obligatorio de aislamiento antes de commit y push
+## 13. Controles de aislamiento para la revisión
 
-Repetir para cada entrega de US-09. El control de una versión anterior no sustituye la revisión del contenido actual. No eliminar los auxiliares mientras se necesiten.
+El control inicial en `0ed55f5` identificó seis archivos auxiliares excluidos, sin entradas en el índice ni en el historial revisado. No se detectaron migraciones de soporte ni importaciones locales en los candidatos. Las exclusiones locales no protegen archivos ya versionados. En cada entrega se contrastan con el índice, el historial y el contenido del cambio. Si cambian las rutas, las fixtures o los patrones de pytest, se revisa también el descubrimiento.
 
-### Antes de preparar un commit o push
+- [x] Los archivos publicados en `e5d3dbc` excluyen modelos provisionales, configuraciones auxiliares, migraciones de soporte, datos y evidencias privadas. El código de la aplicación y las pruebas compartidas no importan esos módulos.
+- [x] Las 15 pruebas compartidas pasaron también en una copia sin auxiliares. Esta comprobación de independencia corresponde a los mismos casos del apartado 9.
+- [x] El descubrimiento general excluye la suite local (apartado 14).
+- [ ] En cada cambio de dependencias, verificar las exclusiones y los archivos efectivamente versionados, incluidos los cambios intermedios. Comprobar la independencia de los imports y repetir la validación afectada en un entorno limpio.
+- [ ] Antes de integrar, verificar que la ruta usa los modelos definitivos, que las pruebas versionadas funcionan en CI sin auxiliares y que los resultados distinguen motor, ejecución y alcance. Conservar las evidencias privadas con control de integridad fuera del repositorio.
 
-- [ ] Confirmar rama, destino y autorización para la operación. Revisar `git --no-optional-locks status --short --branch` e inventariar modelos, configuraciones, migraciones, pruebas, fixtures, bases de datos, guías y evidencias locales nuevas.
-- [ ] Verificar con `git check-ignore -v --no-index -- <rutas>` las reglas locales. Contrastar con `git ls-files -- <rutas>`, `git ls-tree -r --name-only HEAD -- <rutas>`, `git log HEAD -- <rutas>` y `git diff --cached --name-status`. Una exclusión no protege archivos ya versionados. Investigar coincidencias antes de continuar, sin deshacer cambios ajenos.
-- [ ] Incluir en el inventario gym/us09_test_support/ completo, gym/config/settings_us09_test.py y gym/US09_PRUEBAS_LOCALES.md. Confirmar que no reaparezca gym/tests/test_us09_orm_local.py. Revisar también migraciones compartidas por si se generaron cambios accidentales. Mantener fuera de Git las evidencias locales.
-- [ ] Revisar imports y configuración en producción y pruebas compartidas, incluidos archivos nuevos. No depender de aplicaciones, rutas o ajustes locales excluidos. Un mock unitario acotado y reproducible en CI, construido en la propia prueba, es admisible. Los modelos Django provisionales, sus fábricas, migraciones y configuraciones auxiliares permanecen locales.
-- [ ] Ejecutar las pruebas compartidas en una copia limpia del conjunto candidato sin auxiliares ni .env. Usar el entorno virtual instalado y valores de prueba. Verificar los cambios posteriores contra el contenido exacto del índice o del commit a enviar.
-- [ ] Conservar evidencias y resultados diferenciados en un directorio privado nuevo bajo ~/.local/share/gymnasio/us09/evidencias/ con permisos 700/600 y SHA256SUMS verificado. Evitar credenciales y datos reales.
-- [ ] Antes de integrar en develop, confirmar que los modelos definitivos están disponibles, la ruta está registrada con ellos y las pruebas de integración versionadas funcionan sin soporte local. Si falta alguna dependencia, mantener la operación fuera de la API integrada.
+## 14. Descubrimiento de pruebas y compatibilidad con US-08
 
-- [ ] Antes de cada commit y push, ejecutar el descubrimiento general del §14 sin settings auxiliares. Confirmar cero casos locales, presencia de las pruebas compartidas y ausencia de imports de soporte local. Revisar la selección explícita si cambian rutas, fixtures o patrones.
+La exclusión de Git no impide que pytest recopile archivos con nombres de prueba. La suite ORM provisional se trasladó a un paquete local con nombre fuera de los patrones generales. Se conservaron las 13 funciones y sus 18 casos, con importación explícita de las fixtures de usuario y autenticación.
 
-### Preparación y comprobación del commit autorizado
+El control histórico de `pytest --collect-only` identificó 63 casos compartidos, incluidos los 15 de US-09, y ningún auxiliar. Tras el traslado se ejecutaron dos casos representativos (relaciones ORM y acceso HTTP/JWT) con resultado satisfactorio. Los otros 16 quedaron deseleccionados. El resultado de la regresión general ejecutada figura por separado en el apartado 9.
 
-- [ ] Usar staging selectivo por archivo o fragmento revisado. Evitar git add global, inclusiones forzadas y commit -a. Preservar el staging ajeno.
-- [ ] Revisar el índice completo con `git diff --cached --name-status`, `git diff --cached --check` y `git diff --cached`, sin filtros de ruta. Verificar archivos nuevos y binarios. Detenerse ante contenido inesperado.
-- [ ] Solo con autorización de commit, confirmar después el SHA, archivos y parche con `git show --format=fuller --name-status HEAD` y `git show --format= --patch HEAD`. Verificar de nuevo el árbol del commit y el estado local.
+El [servicio y repositorio de US-08](https://github.com/tania-herrera/gymnasio_crud/commit/79c7d929d5c66ca6289177c38a752200de6f3de9) usan `contract.instalment_plan.price` y esperan unicidad de `contract_id`. La comparación auxiliar coincidió en `Payment.contract` como `OneToOneField`, inversa `payment`, `PROTECT`, `amount` como `DecimalField(10, 2)` y `payment_date` como `DateTimeField`. El commit de US-08 documenta el código compartido, pero no contiene los modelos provisionales. La configuración definitiva sigue pendiente de contraste.
 
-### Antes y después del push autorizado
+## 15. Contraste entre motores y validación de Compose (16/12/2026)
 
-- [ ] Confirmar rama remota y punta actual mediante lectura. Revisar todos los commits salientes y sus parches, incluso auxiliares agregados y borrados en commits intermedios. El índice vacío no acredita que el historial esté limpio.
-- [ ] Solo con autorización de push, verificar después en GitHub la rama, SHA, archivos y contenido remoto frente al conjunto revisado. Registrar el resultado y cualquier discrepancia. No asumir que confirmar un commit autoriza su envío.
+### Integración auxiliar
 
-### Control inicial del 16/12/2026
+Sobre el código de `e5d3dbc` se reutilizaron los modelos inyectados y los casos del §11. SQLite en memoria superó los 7 casos ORM y los 10 HTTP con datos. MySQL superó esos mismos casos y la comprobación de OpenAPI independiente del motor. Las pruebas de esquemas y paginación en memoria conservan la evidencia anterior.
 
-En HEAD 0ed55f5 los seis archivos auxiliares de US-09 estaban excluidos, sin entradas en el índice ni en el historial consultado. No se localizaron migraciones auxiliares ni referencias a estos módulos en el código candidato. Las 15 pruebas compartidas de test_member_contracts.py pasaron en una copia temporal que contenía archivos versionados y los tres módulos Python candidatos, sin auxiliares. Los 11 casos HTTP/ORM locales del §11 siguen fuera de CI. No hubo staging, commit ni push. La revisión del índice definitivo y la verificación remota quedan pendientes de la operación correspondiente.
+La configuración auxiliar desactiva la carga de dotenv y descarta el host heredado. Con `DB_HOST=db` en el entorno de partida se verificaron SQLite en memoria y MySQL 8.4.13 mediante socket Unix privado, sin red ni puertos publicados. El servidor temporal usó almacenamiento en memoria, esquema exclusivo inicialmente vacío, InnoDB, `utf8mb4` y modo estricto. Django 6.1.3 y PyMySQL 1.2.4 mantuvieron la configuración temporal del proyecto (`USE_TZ`, `Europe/Madrid`).
 
-### Cierre preventivo del aislamiento · 16/12/2026
+En el primer intento, InnoDB rechazó la clave foránea a `auth_user` antes de que existiera la tabla (1824). Falló la preparación de los 17 casos con datos. OpenAPI pasó. El lanzador aplica primero las migraciones existentes en el esquema temporal verificado y después permite crear las tablas auxiliares. La ejecución completa posterior fue satisfactoria. Los contenedores temporales se retiraron.
 
-El módulo vigente es `gym/us09_test_support/member_contracts_orm_local.py`. La ruta anterior `gym/tests/test_us09_orm_local.py` ya no existe. Se conservan los 11 casos HTTP/ORM y los 7 ORM originales. El paquete, la configuración auxiliar y la guía están excluidos mediante `.git/info/exclude` y no están versionados.
+| Comprobación | Resultado y alcance |
+|---|---|
+| T09-11 · Importes | Plan y pago coinciden en `119.95`. El ORM conserva los céntimos y ambos valores se serializan como cadenas con dos decimales. |
+| T09-08/17 · Historial y fechas | Se seleccionó el último evento incluso con una inserción posterior fechada un microsegundo antes. En empate exacto prevaleció la PK mayor. El ORM conservó 654321 µs y el JSON emitió 654000 µs en ambos motores. La ordenación se resuelve antes de serializar. |
+| Integridad | Ambos motores rechazaron un pago duplicado y un pago sin contrato válido. En SQLite se comprobó explícitamente la restricción diferida dentro de la transacción. |
+| Intercalación | En el filtro ORM, `active` y `ACTIVE` fueron distintos en SQLite e iguales en MySQL con `utf8mb4_0900_ai_ci`. La igualdad SQL usada para buscar `cancelled` puede aceptar variantes de caja en MySQL. Deben confirmarse los códigos canónicos y su validación en el modelo real. |
+| T09-12/13/20/25 · Lectura | Las seis consultas HTTP de paginación sobre 23 contratos mantuvieron el orden y ejecutaron cuatro SELECT por petición, sin escrituras ni consultas por fila. La repetición devolvió el mismo resultado y las instantáneas de cinco tablas coincidieron. Queda por medir el coste con índices y volúmenes definitivos. |
 
-Se mantiene el resultado histórico de `pytest --collect-only` del 16/12/2026 (63 generales, 15 compartidos de US-09, cero auxiliares). El módulo, los modelos y los settings coinciden con la copia de `~/.local/share/gymnasio/us09/evidencias/2026-12-16-descubrimiento-pytest/`. No se detectaron cambios que invalidaran el control. No se repitieron las pruebas ni la recopilación. SQLite se fija explícitamente en `:memory:` y la carga de dotenv se desactiva antes de importar los settings base.
+### Primera comprobación del entorno habitual de Docker Compose
 
-Coincidencia con el informe auxiliar de US-08 en los siete puntos revisados: `Payment.contract` es `OneToOneField` con `related_name="payment"` y `PROTECT`, `amount` es `DecimalField(10, 2)`, `payment_date` es `DateTimeField` y el precio se obtiene mediante `contract.instalment_plan.price`. Sin diferencias auxiliares detectadas. Queda el contraste con los modelos definitivos.
+La configuración efectiva seleccionó `db` y la imagen `mysql:8.4`. La instancia ya activa pertenecía a otro proyecto Compose del mismo repositorio. MySQL estaba saludable y coincidía con el auxiliar en versión, motor, intercalación y modo estricto. La API y phpMyAdmin estaban en ejecución. La sesión de diagnóstico de Django verificó el servidor por DNS e identidad y consultó las migraciones en modo de solo lectura.
 
-El cierre preventivo no marca como realizados el staging ni los controles del futuro commit o push.
+| Contexto | Comprobaciones |
+|---|---|
+| Imagen activa | 18 migraciones aplicadas y ninguna pendiente para ese código. OpenAPI, documentación y los dos GET de ejemplo respondieron 200. Socios y sedes devolvieron 404 y sus rutas no figuraban en el esquema. |
+| Código de US-09 | Un proceso temporal de Compose usó la red existente sin iniciar dependencias. La imagen carecía de `debug_toolbar`, importado por los ajustes del proyecto. Con código y dependencias locales montados en solo lectura, Django detectó 18 migraciones aplicadas y **una pendiente**, `api.0001_initial`. El cliente de Django obtuvo 200 en OpenAPI y 401 sin JWT en socios y sedes. |
 
-## 14. Aislamiento del descubrimiento de pytest · 16/12/2026
+La ruta de US-09 no figuraba en ninguno de los dos esquemas. El arranque ordinario de la API ejecuta migraciones automáticamente, por lo que se evitó reiniciar los servicios o levantar una segunda pila. La comprobación no acredita un arranque limpio de la imagen del checkout ni lecturas autenticadas sobre el esquema actualizado. No se aplicaron migraciones de desarrollo ni se sustituyeron volúmenes.
 
-**Referencia.** El procedimiento retrospectivo facilitado para US-08 y el [commit 79c7d92](https://github.com/tania-herrera/gymnasio_crud/commit/79c7d929d5c66ca6289177c38a752200de6f3de9) separan los dobles unitarios compartibles de los modelos ORM provisionales. El commit permite comprobar las exclusiones, el servicio en gym/api/services/payment_service.py y el repositorio en gym/api/repositories/payment_repository.py. La configuración ORM excluida de US-08 se conoce por el informe, no por el árbol publicado.
+### Arranque limpio según la guía común (16/12/2026)
 
-**Organización vigente.** Las referencias anteriores a tests/test_us09_orm_local.py describen su ubicación histórica. Git ignora el archivo pero pytest descubre nombres test_*.py. Se trasladó a gym/us09_test_support/member_contracts_orm_local.py junto a __init__.py, apps.py y models.py. La única línea añadida importa las fixtures user y auth_headers de tests.conftest, que dejaron de heredarse. Al retirar esa línea de la comparación, el módulo coincide byte a byte con la copia histórica (SHA-256 2dc8086ec79f2da6b4b1ea33ac4fcf55c80b4672913c57d05cb940ba6b9de665). Se preservan las 13 funciones y los 18 casos parametrizados y simples.
+Se contrastaron los apartados 5, 6, 7, 8.12 y 9 de la [guía de instalación](https://github.com/tania-herrera/gymnasio-wiki-sync/blob/main/docs/wiki-editable/pendientes/Instalación-y-puesta-en-marcha-de-Gymnasio-CRUD.md) en Ubuntu 26.04.1 LTS sobre WSL2 con Docker 29.9.2 y Compose 5.6.1. La guía de Windows sitúa la ejecución en Ubuntu. La de macOS comparte el procedimiento de Compose, pero no se ha ejecutado en Darwin. El resultado corresponde a `e5d3dbc` y no certifica una instalación de `develop`.
 
-**Aislamiento.** gym/config/settings_us09_test.py desactiva python-dotenv antes de importar la base, neutraliza DB_HOST y sustituye DATABASES explícitamente por SQLite :memory:. Verificado con un DB_HOST ficticio externo y sin abrir conexión. El nombre de prueba resuelto es file:memorydb_default?mode=memory&cache=shared. El mensaje de carga de .env del módulo base es incondicional tras la llamada. Con PYTHON_DOTENV_DISABLED=1 la biblioteca instalada retorna antes de leer el archivo. Usar un proceso con entorno limpio. No se modificaron hooks, settings compartidos ni patrones de pytest.
+| Referencia | Validación anterior | Arranque limpio |
+|---|---|---|
+| §5 y §8.12 | `docker compose config --format json` permitió comprobar servicios y host. El inventario con `docker ps` cubrió los contenedores activos. | `config --services` identificó db, phpmyadmin y api. `config --quiet` finalizó sin errores. Se ejecutó `up -d --build db phpmyadmin`, se confirmó MySQL saludable y se ejecutó `up -d --build api`. Se revisaron `ps -a` y los últimos 100 registros de db y api con salida filtrada. |
+| §6 | La conexión de Django y las consultas de identidad del servidor acreditaron conectividad. El cliente Django del checkout no probó el servidor HTTP completo. | El shell de Django confirmó MySQL 8.4.13, `SELECT 1` devolvió `(1,)` y se verificaron esquema y servidor. phpMyAdmin, acceso a Admin tras redirección, Swagger y OpenAPI respondieron 200. Socios y sedes devolvieron 401 sin JWT. |
+| §7.3 | La consulta del grafo de migraciones permitió detectar diferencias sin aplicarlas. | `showmigrations` mostró 19 migraciones aplicadas. `makemigrations --check --dry-run` indicó `No changes detected`. Tras el arranque automático, `migrate` indicó `No migrations to apply`. |
 
-**Control desde gym/** (Bash, sin ejecutar casos durante el descubrimiento general):
+El contexto de construcción incluyó el Dockerfile y el código versionado, sin auxiliares. Se usaron un proyecto nuevo, imagen de API propia, red y volumen exclusivos, credenciales efímeras y puertos dinámicos en loopback. MySQL no publicó puertos. Se omitió el borrado inicial de §8.12. Solo se retiraron los recursos de la pila temporal al finalizar. La suite auxiliar del §15 usa otro procedimiento porque requiere modelos inyectados, un esquema vacío y un socket sin red. No se repitieron pytest ni los hooks. No se crearon cuentas ni se validaron operaciones autenticadas en la pila nueva.
 
-```bash
-env -i PATH="$PATH" PYTHON_DOTENV_DISABLED=1 SECRET_KEY=us09-local-placeholder-for-isolated-run DEBUG=False ALLOWED_HOSTS=localhost .venv/bin/python -B -m pytest -p no:cacheprovider --collect-only -q
-```
+**Orden de creación.** La dependencia intercambiable del usuario en `api.0001_initial` se respetó. Primero se aplicaron `contenttypes.0001_initial` y `auth.0001_initial`. Después de las migraciones de administración se aplicó `api.0001_initial` y se comprobaron las tablas `auth_user`, `api_company`, `person`, `api_venue` y `member`. La diferencia anterior de 18 frente a 19 migraciones corresponde a versiones distintas. El error 1824 se limitó a la sincronización de modelos auxiliares sin migraciones. No se justifica alterar las migraciones compartidas.
 
-Resultado observado: 63 casos generales, incluidos 15 compartidos de US-09, cero auxiliares. La cifra total puede variar. Antes de ejecutar ORM comprobar el motor y la base de prueba como indica gym/US09_PRUEBAS_LOCALES.md. Con el mismo entorno y ejecutable, sustituir --collect-only -q por lo siguiente para comprobar el traslado:
+### Clasificación y seguimiento de los hallazgos
 
-```bash
---ds=config.settings_us09_test -q us09_test_support/member_contracts_orm_local.py -k 'test_contract_relations_expose_member_plan_venue_and_payment or test_us09_http_access' --tb=short
-```
+El error 1824 queda resuelto en el lanzador auxiliar y el funcionamiento de `api.0001_initial` queda comprobado. Los siguientes hallazgos se gestionan fuera del alcance de implementación de US-09.
 
-Resultado: 2 superadas (relaciones ORM y acceso HTTP/JWT), 16 deseleccionadas. No se repitieron las demás pruebas. El descubrimiento general no equivale a ejecución de la suite. Las evidencias previas del §11 se mantienen separadas.
+- **Debug Toolbar · Defecto transversal confirmado, pendiente de PR independiente.** El Dockerfile ejecuta `uv sync --frozen --no-dev --group mysql`. La imagen resultante carece de `django-debug-toolbar`, declarado en `dev`. Los ajustes cargan la aplicación y el middleware y las URL importan la barra incluso con `DEBUG=False`. Se reprodujo el fallo de importación al inicializar Django directamente. En Compose, `uv run` instaló 17 paquetes durante el arranque y la barra quedó disponible. Para un PR independiente se propone condicionar conjuntamente aplicación, middleware e importación de URL a un modo de depuración con la dependencia disponible. Verificar el arranque sin sincronización ni red de descarga y la barra en desarrollo. Si se quiere evitar la sincronización implícita de Compose, comprobar por separado `uv run --no-sync` con las dependencias de MySQL incluidas en la imagen.
+- **Recursos estáticos · Advertencia confirmada, pendiente de revisión independiente.** Django emitió `staticfiles.W004`. La configuración resuelve `/assets` en la imagen y el Dockerfile solo copia el árbol de la aplicación. Revisar la inclusión de los recursos versionados en esa ruta. El aviso no impidió iniciar los servicios.
+- **Estados (CT-03 y CT-05) · Riesgo pendiente de contraste con los modelos definitivos y de propuesta transversal.** El historial definitivo no existe en la referencia integrada. La salida de US-09 valida literales exactos. Un evento histórico escrito como `CANCELLED` podría entrar en la subconsulta de cancelaciones solo en MySQL y provocar una incoherencia con un estado posterior válido. Es un riesgo de integración. Al incorporar el historial, proponer un PR que centralice los cinco códigos de CT-03, valide entradas y transiciones y rechace escrituras no canónicas. `pending_payment` solo es transitorio. Ni `TextChoices` ni un simple `CHECK IN` con igualdad insensible a mayúsculas garantizan el formato. Evaluar una restricción de pertenencia con comparación exacta por motor, incluida longitud, sin cambiar la intercalación global. Probar escrituras directas, masivas y actualizaciones con variantes de caja y espacios en ambos motores.
+- **Precisión JSON · Comportamiento identificado sin incumplimiento funcional de US-09.** Con el mismo instante, el ORM recuperó los seis dígitos almacenados y la comparación distinguió un microsegundo. En una comprobación sin SQL, Pydantic 2.14.4 mantuvo `.654321` en Python y en su JSON directo. El `JSONRenderer` de Django Ninja 1.8.0 usa `NinjaJSONEncoder`, que hereda de `DjangoJSONEncoder` de Django 6.1.3. Este último trunca la fracción a `.654`. Se confirmó el resultado con el renderizador de la API. US-09 ordena en SQL y no exige seis dígitos en JSON. Dos eventos distintos pueden compartir marca visible.
+- **Ampliación propuesta de [PTEC-002](https://github.com/tania-herrera/gymnasio-wiki-sync/pull/33).** Documentar por separado precisión de persistencia, comparación y transporte. Mantener fecha simple o fecha-hora ISO 8601 con zona según el tipo. Acordar por contrato los dígitos fraccionarios y el tratamiento de la fracción descartada. No deducir unicidad ni orden total de la marca serializada. Incluir ejemplos con fracción, empate visible y conversión de zona antes de valorar cambios globales.
 
-**Compatibilidad de pagos.** Coinciden con el auxiliar descrito de US-08 la clase Payment, contract como OneToOneField, related_name="payment", PROTECT, amount DecimalField(10, 2), payment_date DateTimeField y contract.instalment_plan.price. No hay discrepancia auxiliar en estos puntos. La unicidad por contract_id y el acceso al precio son coherentes con el código publicado. Confirmar los nombres, tipos y restricciones con los modelos definitivos conforme a §§10–12 antes de registrar la operación. Siguen pendientes la integración definitiva, MySQL y CI.
+### Integración definitiva en ambos motores
 
-**Git.** Las reglas existentes de .git/info/exclude cubren el paquete completo, el overlay y la guía local. Se conserva la exclusión antigua como precaución, pero no evita el descubrimiento si reaparece el módulo. No hay auxiliares versionados ni en staging. Aplicar siempre §13. Los dobles unitarios autocontenidos pueden versionarse. Las clases ORM temporales y sus pruebas permanecen locales.
+Cuando estén disponibles los modelos y migraciones compartidos, se ejecutarán en SQLite y MySQL las pruebas versionadas de la matriz aplicable sobre la API registrada. Se contrastarán los resultados y se documentarán las diferencias de integridad, precisión y rendimiento. La CI de integración deberá verificarse sobre esa versión.

@@ -1,13 +1,23 @@
-"""Check pytest-fast against the Git index without importing test modules."""
+"""Validate and run shared pytest files selected from the Git index."""
 
+import argparse
 import os
 import shlex
 import subprocess
 import sys
-from collections import Counter
 from pathlib import Path, PurePosixPath
 
 import yaml
+
+ENTRY = [
+    "uv",
+    "run",
+    "--project",
+    "gym",
+    "python",
+    "scripts/check_pytest_selection.py",
+    "--run",
+]
 
 
 def tracked_tests():
@@ -21,7 +31,7 @@ def tracked_tests():
     }
 
 
-def selected_tests(config):
+def validate_config(config):
     hooks = [
         hook
         for repo in config["repos"]
@@ -31,33 +41,39 @@ def selected_tests(config):
     if len(hooks) != 1:
         raise ValueError("Expected exactly one pytest-fast hook")
     hook = hooks[0]
-    if not isinstance(hook.get("entry"), str):
-        raise ValueError("Missing pytest-fast entry")
-    command = shlex.split(hook["entry"])
-    prefix = ["uv", "run", "--project", "gym", "pytest", "-q"]
-    if command[: len(prefix)] != prefix or hook.get("args"):
-        raise ValueError("Expected uv run --project gym pytest -q with files only")
-    files = command[len(prefix) :]
-    if not files or any(path.startswith("-") or "::" in path for path in files):
-        raise ValueError("List complete test files without filters or node IDs")
+    if (
+        shlex.split(hook["entry"]) != ENTRY
+        or hook.get("args")
+        or hook.get("pass_filenames") is not False
+        or hook.get("always_run") is not True
+    ):
+        raise ValueError("Expected automatic pytest-fast selection without filters")
+
+
+def selected_tests():
+    files = sorted(tracked_tests())
+    if not files:
+        raise ValueError("No shared tests in the Git index")
+    missing = [path for path in files if not Path(path).is_file()]
+    if missing:
+        raise ValueError("Missing tracked test files: " + ", ".join(missing))
     return files
 
 
-def discrepancies(tracked, selected):
-    counts = Counter(selected)
-    for path in sorted(tracked - counts.keys()):
-        yield f"Missing from pytest-fast: {path}"
-    for path in sorted(counts.keys() - tracked):
-        yield f"Not a shared test in the Git index: {path}"
-    for path, count in counts.items():
-        if count > 1:
-            yield f"Duplicate in pytest-fast: {path}"
+def run_tests(files):
+    return subprocess.call([sys.executable, "-m", "pytest", "-q", *files])
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", action="store_true")
+    args = parser.parse_args()
     try:
         config = yaml.safe_load(Path(".pre-commit-config.yaml").read_text("utf-8"))
-        errors = list(discrepancies(tracked_tests(), selected_tests(config)))
+        validate_config(config)
+        files = selected_tests()
+        if args.run:
+            return run_tests(files)
     except (
         OSError,
         subprocess.CalledProcessError,
@@ -67,9 +83,8 @@ def main():
         ValueError,
     ) as exc:
         sys.exit(f"Cannot check pytest-fast: {exc}")
-    if errors:
-        sys.exit("\n".join([*errors, "Update pytest-fast in .pre-commit-config.yaml."]))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -1,9 +1,20 @@
+"""Person Model for the gym API."""
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
 
 class Person(models.Model):
+    """Class representing a person.
+
+    Args:
+        models (object): Models class from Django ORM.
+
+    Returns:
+        models.Model: Person instance.
+    """
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,  # evita eliminar la cuenta asociada a una persona
@@ -22,6 +33,9 @@ class Person(models.Model):
 
     class Meta:
         db_table = "person"
+
+    def __str__(self):
+        return f"{self.first_name} {self.last_name} ({self.dni_nie})"
 
     def clean(self):
         super().clean()

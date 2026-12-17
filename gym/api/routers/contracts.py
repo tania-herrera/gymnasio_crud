@@ -1,12 +1,13 @@
 """Contract API endpoints for US-07."""
 
-import logging
 from typing import Annotated
 
 from ninja import Header, Router, Schema, Status
 from ninja import Path as PathParam
 from ninja.errors import HttpError
 
+from api.exceptions import PaymentRegistrationError
+from api.logs import get
 from api.models import Contract
 from api.schemas.contracts import (
     ContractIn,
@@ -22,10 +23,8 @@ from api.services.contract_service import (
     formalize_contract,
     formalize_contract_idempotent,
 )
-from api.exceptions import PaymentRegistrationError
 
-
-logger = logging.getLogger(__name__)
+logger = get()
 
 router = Router(tags=["Contracts"])
 
@@ -92,6 +91,14 @@ def create_contract(
         raise
 
     except ContractReferenceError as exc:
+        logger.warning(
+            "create_contract: reference error member_id=%s plan_id=%s venue_id=%s (user=%s): %s",
+            payload.member_id,
+            payload.instalment_plan_id,
+            payload.venue_id,
+            request.auth,
+            exc,
+        )
         raise HttpError(404, str(exc)) from exc
 
     except (
@@ -99,21 +106,52 @@ def create_contract(
         PlanUnavailableError,
         ContractOverlapError,
     ) as exc:
+        logger.warning(
+            "create_contract: conflict member_id=%s (user=%s): %s",
+            payload.member_id,
+            request.auth,
+            exc,
+        )
         raise HttpError(409, str(exc)) from exc
 
     except InvalidIdempotencyKeyError as exc:
+        logger.warning(
+            "create_contract: invalid idempotency key (user=%s): %s", request.auth, exc
+        )
         raise HttpError(422, str(exc)) from exc
 
     except PaymentRegistrationError:
+        logger.warning(
+            "create_contract: invalid payment member_id=%s (user=%s)",
+            payload.member_id,
+            request.auth,
+        )
         raise HttpError(422, "Invalid contract payment.") from None
 
     except ValueError:
+        logger.warning(
+            "create_contract: invalid data member_id=%s (user=%s)",
+            payload.member_id,
+            request.auth,
+        )
         raise HttpError(422, "Invalid contract data.") from None
 
     except Exception:
-        logger.error("Contract formalization failed.")
+        logger.error(
+            "create_contract: unexpected error member_id=%s (user=%s)",
+            payload.member_id,
+            request.auth,
+        )
         raise HttpError(500, "Internal server error") from None
 
+    logger.info(
+        "create_contract: id=%s member_id=%s plan_id=%s venue_id=%s (user=%s)",
+        result.get("id") if isinstance(result, dict) else getattr(result, "id", "?"),
+        payload.member_id,
+        payload.instalment_plan_id,
+        payload.venue_id,
+        request.auth,
+    )
     return Status(201, result)
 
 
@@ -142,12 +180,15 @@ def get_contract(
         contract = Contract.objects.select_related("instalment_plan", "payment").get(
             pk=contract_id
         )
-
+        logger.debug("get_contract: id=%s (user=%s)", contract_id, request.auth)
         return serialize_contract(contract)
 
     except Contract.DoesNotExist:
+        logger.debug("get_contract: id=%s not found (user=%s)", contract_id, request.auth)
         raise HttpError(404, "Contract not found.") from None
 
     except Exception:
-        logger.error("Contract retrieval failed.")
+        logger.error(
+            "get_contract: unexpected error id=%s (user=%s)", contract_id, request.auth
+        )
         raise HttpError(500, "Internal server error") from None

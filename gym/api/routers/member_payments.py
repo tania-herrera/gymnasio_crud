@@ -1,13 +1,13 @@
 """US-10. Mount on the JWT-protected members router after integration."""
 
 import csv
-import logging
 
 from django.http import HttpResponse
 from ninja import Path, Query, Router
 from ninja.errors import HttpError
 from pydantic import ValidationError
 
+from api.logs import get
 from api.schemas.member_payments import (
     MemberPaymentOut,
     PaymentError,
@@ -15,7 +15,7 @@ from api.schemas.member_payments import (
     PaymentValidationError,
 )
 
-logger = logging.getLogger(__name__)
+logger = get()
 
 _ERRORS = {
     401: PaymentError,
@@ -51,8 +51,16 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
 
     def history(request, member_id):
         if not can_view(request.auth):
+            logger.warning(
+                "member_payments: access denied member_id=%s (user=%s)",
+                member_id,
+                request.auth,
+            )
             raise HttpError(403, "Forbidden")
         if not member_model.objects.filter(pk=member_id).exists():
+            logger.debug(
+                "member_payments: member_id=%s not found (user=%s)", member_id, request.auth
+            )
             raise HttpError(404, "Member not found")
         return payment_model.objects.filter(contract__member_id=member_id).order_by(
             "-payment_date", "-pk"
@@ -71,8 +79,17 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
         offset: int = Query(0, ge=0),
     ):
         rows = history(request, member_id)
+        total = rows.count()
         page = rows[offset : offset + min(limit, 10)]
-        return {"count": rows.count(), "items": [_payment(row) for row in page]}
+        logger.debug(
+            "list_payments: member_id=%s total=%s offset=%s limit=%s (user=%s)",
+            member_id,
+            total,
+            offset,
+            limit,
+            request.auth,
+        )
+        return {"count": total, "items": [_payment(row) for row in page]}
 
     @router.get(
         "/{member_id}/payments.csv",
@@ -94,6 +111,11 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
             response, fieldnames=list(MemberPaymentOut.model_fields)
         )
         writer.writeheader()
+        count = 0
         for row in rows.iterator():
             writer.writerow(_payment(row).model_dump(mode="json"))
+            count += 1
+        logger.info(
+            "export_payments: member_id=%s rows=%s (user=%s)", member_id, count, request.auth
+        )
         return response

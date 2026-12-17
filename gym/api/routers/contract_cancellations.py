@@ -1,6 +1,5 @@
 """US-21. Register on the JWT-protected contracts router once US-07 models exist."""
 
-import logging
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -10,6 +9,7 @@ from ninja import Path, Router, Status
 from ninja.errors import HttpError
 from pydantic import ValidationError
 
+from api.logs import get
 from api.repositories.contract_cancellation_repository import (
     DjangoContractCancellationStore,
 )
@@ -29,7 +29,7 @@ from api.services.contract_cancellation_service import (
     cancel_contract,
 )
 
-logger = logging.getLogger(__name__)
+logger = get()
 
 _RESPONSES = {
     200: ContractCancellationEventOut,
@@ -97,16 +97,32 @@ def register_contract_cancellations(
                 now=now_provider(),
             )
         except ContractNotFoundError:
+            logger.debug(
+                "cancel_contract: id=%s not found (user=%s)", contract_id, request.auth
+            )
             raise HttpError(404, "Contract not found") from None
         except (CancellationNotAllowedError, CancellationConflictError) as exc:
+            logger.warning(
+                "cancel_contract: id=%s conflict (user=%s): %s",
+                contract_id,
+                request.auth,
+                exc,
+            )
             raise HttpError(409, str(exc)) from None
         except InvalidCancellationDataError as exc:
+            logger.warning(
+                "cancel_contract: id=%s invalid data (user=%s): %s",
+                contract_id,
+                request.auth,
+                exc,
+            )
             raise HttpError(422, str(exc)) from None
         except ContractStateInconsistencyError as exc:
             logger.error(
-                "Contract cancellation inconsistency: contract_id=%s code=%s",
+                "cancel_contract: inconsistency contract_id=%s code=%s (user=%s)",
                 contract_id,
                 exc.reason_code,
+                request.auth,
             )
             raise HttpError(500, "Internal server error") from None
 
@@ -121,11 +137,26 @@ def register_contract_cancellations(
         except ValidationError as exc:
             error = exc.errors(include_input=False, include_context=False)[0]
             logger.error(
-                "Contract cancellation output error: contract_id=%s field=%s type=%s",
+                "cancel_contract: output error contract_id=%s field=%s type=%s (user=%s)",
                 contract_id,
                 error["loc"],
                 error["type"],
+                request.auth,
             )
             raise HttpError(500, "Internal server error") from None
 
+        if outcome.created:
+            logger.info(
+                "cancel_contract: id=%s cancelled event_id=%s (user=%s)",
+                contract_id,
+                outcome.event.pk,
+                request.auth,
+            )
+        else:
+            logger.info(
+                "cancel_contract: id=%s idempotent retry event_id=%s (user=%s)",
+                contract_id,
+                outcome.event.pk,
+                request.auth,
+            )
         return Status(201 if outcome.created else 200, body)

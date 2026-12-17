@@ -1,17 +1,16 @@
 """US-09. Register on the members router once the shared models are available."""
 
-import logging
-
 from django.db.models import OuterRef, Subquery
 from ninja import Path, Router
 from ninja.errors import HttpError
 from ninja.pagination import LimitOffsetPagination, paginate
 from pydantic import ValidationError
 
+from api.logs import get
 from api.models.contract_status import ContractStatus
 from api.schemas.member_contracts import MemberContractOut
 
-logger = logging.getLogger(__name__)
+logger = get()
 
 
 class _ContractPageSource:
@@ -74,6 +73,11 @@ def register_member_contracts(
     @paginate(LimitOffsetPagination, max_limit=10)
     def list_member_contracts(request, member_id: int = Path(..., gt=0)):
         if not member_model.objects.filter(pk=member_id).exists():
+            logger.debug(
+                "list_member_contracts: member_id=%s not found (user=%s)",
+                member_id,
+                request.auth,
+            )
             raise HttpError(404, "Member not found")
 
         events = history_model.objects.filter(contract_id=OuterRef("pk")).order_by(
@@ -89,5 +93,11 @@ def register_member_contracts(
                 cancel_reason=Subquery(cancellations.values("observation")[:1]),
             )
             .order_by("pk")
+        )
+        logger.debug(
+            "list_member_contracts: member_id=%s count=%s (user=%s)",
+            member_id,
+            rows.count(),
+            request.auth,
         )
         return _ContractPageSource(rows)

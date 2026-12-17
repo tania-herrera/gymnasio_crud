@@ -9,6 +9,7 @@ from ninja import Router, Status
 from ninja.errors import HttpError
 from ninja.pagination import paginate
 
+from api.logs import get
 from api.models import Member, Person, Venue
 from api.schemas.members import (
     ErrorResponse,
@@ -23,6 +24,7 @@ from api.validators import normalize_dni_nie
 User = get_user_model()
 
 router = Router(tags=["Members"])
+logger = get()
 
 
 @router.post(
@@ -38,6 +40,11 @@ router = Router(tags=["Members"])
 )
 def create_member(request, payload: MemberCreateIn):
     if not Venue.objects.filter(id=payload.venue_id).exists():
+        logger.warning(
+            "create_member rejected: venue_id=%s not found (user=%s)",
+            payload.venue_id,
+            request.auth,
+        )
         raise HttpError(400, "Venue does not exist")
 
     dni_nie = normalize_dni_nie(payload.dni_nie)
@@ -45,12 +52,30 @@ def create_member(request, payload: MemberCreateIn):
 
     if existing_person:
         if not existing_person.user_id:
+            logger.warning(
+                "create_member rejected: person dni=%s has no linked account (user=%s)",
+                dni_nie,
+                request.auth,
+            )
             raise HttpError(409, "Person has no linked account")
         existing_member = Member.objects.filter(person=existing_person).first()
         if existing_member:
+            logger.info(
+                "create_member idempotent: member id=%s dni=%s already exists (user=%s)",
+                existing_member.id,
+                dni_nie,
+                request.auth,
+            )
             return Status(200, existing_member)
         member = Member.objects.create(
             person=existing_person, venue_id=payload.venue_id
+        )
+        logger.info(
+            "create_member: id=%s linked existing person dni=%s venue_id=%s (user=%s)",
+            member.id,
+            dni_nie,
+            payload.venue_id,
+            request.auth,
         )
         return Status(201, member)
 
@@ -58,6 +83,11 @@ def create_member(request, payload: MemberCreateIn):
     if not all(
         [payload.first_name, payload.last_name, payload.date_of_birth, payload.email]
     ):
+        logger.warning(
+            "create_member rejected: new person dni=%s missing required fields (user=%s)",
+            dni_nie,
+            request.auth,
+        )
         raise HttpError(
             422,
             "first_name, last_name, date_of_birth and email are required for new members",
@@ -83,8 +113,20 @@ def create_member(request, payload: MemberCreateIn):
             )
             member = Member.objects.create(person=person, venue_id=payload.venue_id)
     except IntegrityError:
+        logger.warning(
+            "create_member conflict: person dni=%s already exists (user=%s)",
+            dni_nie,
+            request.auth,
+        )
         raise HttpError(409, "A person with this DNI/NIE already exists")
 
+    logger.info(
+        "create_member: id=%s new person dni=%s venue_id=%s (user=%s)",
+        member.id,
+        dni_nie,
+        payload.venue_id,
+        request.auth,
+    )
     return Status(201, member)
 
 
@@ -99,7 +141,9 @@ def get_member_by_dni(request, dni: str):
     try:
         member = Member.objects.select_related("person").get(person__dni_nie=normalized)
     except Member.DoesNotExist:
+        logger.debug("get_member_by_dni: dni=%s not found (user=%s)", normalized, request.auth)
         raise HttpError(404, "Member not found")
+    logger.debug("get_member_by_dni: id=%s dni=%s (user=%s)", member.id, normalized, request.auth)
     return member
 
 
@@ -113,7 +157,9 @@ def get_member(request, member_id: int):
     try:
         member = Member.objects.select_related("person").get(id=member_id)
     except Member.DoesNotExist:
+        logger.debug("get_member: id=%s not found (user=%s)", member_id, request.auth)
         raise HttpError(404, "Member not found")
+    logger.debug("get_member: id=%s (user=%s)", member_id, request.auth)
     return member
 
 
@@ -127,12 +173,19 @@ def update_member(request, member_id: int, payload: MemberUpdateIn):
     try:
         member = Member.objects.select_related("person").get(id=member_id)
     except Member.DoesNotExist:
+        logger.warning("update_member: id=%s not found (user=%s)", member_id, request.auth)
         raise HttpError(404, "Member not found")
 
     data = payload.dict(exclude_unset=True)
 
     if "venue_id" in data:
         if not Venue.objects.filter(id=data["venue_id"]).exists():
+            logger.warning(
+                "update_member id=%s rejected: venue_id=%s not found (user=%s)",
+                member_id,
+                data["venue_id"],
+                request.auth,
+            )
             raise HttpError(400, "Venue does not exist")
         member.venue_id = data.pop("venue_id")
 
@@ -143,6 +196,12 @@ def update_member(request, member_id: int, payload: MemberUpdateIn):
             .exclude(id=member.person_id)
             .exists()
         ):
+            logger.warning(
+                "update_member id=%s rejected: dni=%s already in use (user=%s)",
+                member_id,
+                data["dni_nie"],
+                request.auth,
+            )
             raise HttpError(409, "A person with this DNI/NIE already exists")
 
     for field, value in data.items():
@@ -153,8 +212,12 @@ def update_member(request, member_id: int, payload: MemberUpdateIn):
             member.person.save()
             member.save()
     except IntegrityError:
+        logger.warning(
+            "update_member id=%s conflict on save (user=%s)", member_id, request.auth
+        )
         raise HttpError(409, "A person with this DNI/NIE already exists")
 
+    logger.info("update_member: id=%s fields=%s (user=%s)", member_id, list(data), request.auth)
     return member
 
 
@@ -181,6 +244,14 @@ def list_members(
         members = members.filter(person__last_name__icontains=last_name)
     if venue_id is not None:
         members = members.filter(venue_id=venue_id)
+    logger.debug(
+        "list_members: filters=dni=%s first_name=%s last_name=%s venue_id=%s (user=%s)",
+        dni_nie,
+        first_name,
+        last_name,
+        venue_id,
+        request.auth,
+    )
     return members
 
 
@@ -200,5 +271,14 @@ def deactivate_member(request, member_id: int):
     if member.status:
         member.status = False
         member.save(update_fields=["status"])
-
+        logger.info(
+            "deactivate_member: id=%s dni=%s deactivated (user=%s)",
+            member_id,
+            member.person.dni_nie,
+            request.auth,
+        )
+    else:
+        logger.debug(
+            "deactivate_member: id=%s already inactive (user=%s)", member_id, request.auth
+        )
     return Status(200, member)

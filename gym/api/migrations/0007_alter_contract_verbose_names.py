@@ -4,18 +4,20 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('api', '0006_alter_contract_options_and_more'),
+        ("api", "0006_alter_contract_options_and_more"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='contract',
-            options={'verbose_name': 'Contract', 'verbose_name_plural': 'Contracts'},
+            name="contract",
+            options={"verbose_name": "Contract", "verbose_name_plural": "Contracts"},
         ),
         migrations.AlterModelOptions(
-            name='contractidempotency',
-            options={'verbose_name': 'Contract Idempotency', 'verbose_name_plural': 'Contracts Idempotency'},
+            name="contractidempotency",
+            options={
+                "verbose_name": "Contract Idempotency",
+                "verbose_name_plural": "Contracts Idempotency",
+            },
         ),
     ]

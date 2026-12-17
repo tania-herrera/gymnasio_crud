@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.apps import apps
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 class ContractCheckUnavailableError(RuntimeError):
@@ -17,28 +18,34 @@ class InstalmentPlan(models.Model):
     name = models.CharField(
         max_length=100,
         unique=True,
-        help_text="Unique commercial name of the instalment plan.",
+        verbose_name=_("Instalment Plan"),
+        help_text=_("Unique commercial name of the instalment plan."),
     )
     duration = models.PositiveIntegerField(
         validators=[MinValueValidator(1)],
-        help_text="Plan duration in months (must be greater than 0).",
+        verbose_name=_("Duration"),
+        help_text=_("Plan duration in months (must be greater than 0)."),
     )
     price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
-        help_text="Total plan price in currency units (must be greater than 0).",
+        verbose_name=_("Price"),
+        help_text=_("Total plan price in currency units (must be greater than 0)."),
     )
     status = models.BooleanField(
         default=True,
-        help_text="Indicates whether the plan is active and available for new contracts.",
+        verbose_name=_("Status"),
+        help_text=_(
+            "Indicates whether the plan is active and available for new contracts."
+        ),
     )
 
     class Meta:
         db_table = "instalment_plan"
         ordering = ["id"]
-        verbose_name = "Instalment Plan"
-        verbose_name_plural = "Instalment Plans"
+        verbose_name = _("Instalment Plan")
+        verbose_name_plural = _("Instalment Plans")
 
     def __str__(self) -> str:
         return f"{self.name} ({self.duration}m - {self.price})"
@@ -53,7 +60,9 @@ class InstalmentPlan(models.Model):
             contract_model = apps.get_model("api", "Contract")
         except LookupError as exc:
             raise ContractCheckUnavailableError(
-                "Contract verification is unavailable until the Contract model is integrated."
+                _(
+                    "Contract verification is unavailable until the Contract model is integrated."
+                )
             ) from exc
 
         return contract_model.objects.filter(instalment_plan_id=self.id).exists()

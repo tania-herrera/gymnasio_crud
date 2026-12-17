@@ -10,7 +10,7 @@ from django.utils import timezone
 from ninja import Header, Router, Status
 from ninja.errors import HttpError
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.models import AccessControl, Member, Person, Venue
 from api.schemas.access_control import (
     AccessControlIn,

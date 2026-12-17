@@ -7,7 +7,7 @@ from typing import Literal, Self
 from ninja import Schema
 from pydantic import AwareDatetime, Field, computed_field, model_validator
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 
 
 class ContractPlanOut(Schema):

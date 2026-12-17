@@ -4,7 +4,7 @@ import pytest
 from django.db import models
 from django.db.migrations.writer import MigrationWriter
 
-from api.contract_status import ContractStatus, contract_status_constraint
+from api.models.contract_status import ContractStatus, contract_status_constraint
 
 
 CODES = ("pending_payment", "pending_start", "active", "expired", "cancelled")
@@ -30,7 +30,7 @@ def test_constraint_freezes_exact_codes_in_migrations():
     assert isinstance(constraint, models.CheckConstraint)
     assert constraint.name == "contract_history_status_exact"
     source, _ = MigrationWriter.serialize(constraint)
-    assert "api.contract_status" not in source
+    assert "api.models.contract_status" not in source
     assert "HEX" in source
     assert constraint.condition.lhs.get_source_expressions() == [models.F("status")]
     for code in CODES:

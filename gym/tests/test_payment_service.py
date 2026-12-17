@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.services.payment_service import (
     DuplicatePaymentError,
     InvalidPaymentDataError,

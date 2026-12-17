@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 
 
 class PaymentRegistrationError(Exception):

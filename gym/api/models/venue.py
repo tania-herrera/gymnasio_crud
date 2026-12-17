@@ -32,7 +32,7 @@ class Venue(models.Model):
 
     name = models.CharField(
         max_length=200,
-        verbose_name=_("Nombre"),
+        verbose_name=_("Name"),
         help_text=_("Enter the name of the venue."),
     )
 

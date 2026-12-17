@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: gym_api_rest\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 21:38+0100\n"
+"POT-Creation-Date: 2026-12-16 22:27+0100\n"
 "PO-Revision-Date: 2026-12-16 21:48+0100\n"
 "Last-Translator: Leonardo J. Caballero G. <leonardocaballero@gmail.com>\n"
 "Language-Team: \n"
@@ -23,25 +23,110 @@ msgstr ""
 msgid "Gym REST API"
 msgstr "API REST Gimnasio"
 
-#: api/contract_status.py:9
+#: api/models/contract_status.py:9
 msgid "Pending payment"
 msgstr "Pago pendiente"
 
-#: api/contract_status.py:10
+#: api/models/contract_status.py:10
 msgid "Pending start"
 msgstr "Pendiente de empezar"
 
-#: api/contract_status.py:11
+#: api/models/contract_status.py:11
 msgid "Active"
 msgstr "Activo"
 
-#: api/contract_status.py:12
+#: api/models/contract_status.py:12
 msgid "Expired"
 msgstr "Expirado"
 
-#: api/contract_status.py:13
+#: api/models/contract_status.py:13
 msgid "Cancelled"
 msgstr "Cancelado"
+
+#: api/models/access_control.py:13
+msgid "Manual"
+msgstr "Manual"
+
+#: api/models/access_control.py:16
+msgid "Allowed"
+msgstr "Permitido"
+
+#: api/models/access_control.py:17
+msgid "Denied"
+msgstr "Denegado"
+
+#: api/models/access_control.py:23 api/models/member.py:26
+msgid "Member"
+msgstr "Socio"
+
+#: api/models/access_control.py:24
+msgid "Member associated with this access control entry."
+msgstr "Socio asociado con esta entrada de control de acceso."
+
+#: api/models/access_control.py:30
+msgid "Registered By"
+msgstr "Registrado Por"
+
+#: api/models/access_control.py:31
+msgid "User who registered this access control entry."
+msgstr "Usuario que registró esta entrada de control de acceso."
+
+#: api/models/access_control.py:37 api/models/member.py:21
+#: api/models/venue.py:88
+msgid "Venue"
+msgstr "Sede"
+
+#: api/models/access_control.py:38
+msgid "Venue associated with this access control entry."
+msgstr "Sede asociada con esta entrada de control de acceso."
+
+#: api/models/access_control.py:44
+msgid "Access Method"
+msgstr "Método de Acceso"
+
+#: api/models/access_control.py:45
+msgid "Method used to grant or deny access."
+msgstr "Método utilizado para otorgar o denegar acceso."
+
+#: api/models/access_control.py:51
+msgid "Result"
+msgstr "Resultado"
+
+#: api/models/access_control.py:52
+msgid "Outcome of the access control attempt."
+msgstr "Resultado del intento de control de acceso."
+
+#: api/models/access_control.py:57
+msgid "Idempotency Key"
+msgstr "Clave de Idempotencia"
+
+#: api/models/access_control.py:58
+msgid "Key to ensure idempotent access control entries."
+msgstr "Clave para garantizar entradas de control de acceso idempotentes."
+
+#: api/models/access_control.py:63
+msgid "Request Fingerprint"
+msgstr "Huella Digital de la Solicitud"
+
+#: api/models/access_control.py:64
+msgid "Fingerprint of the access request."
+msgstr "Huella digital de la solicitud de acceso."
+
+#: api/models/access_control.py:68
+msgid "Denial Detail"
+msgstr "Detalles de Denegación"
+
+#: api/models/access_control.py:69
+msgid "Additional details about the denial."
+msgstr "Detalles adicionales sobre la denegación."
+
+#: api/models/access_control.py:75
+msgid "Access Control"
+msgstr "Control de Acceso"
+
+#: api/models/access_control.py:76
+msgid "Access Controls"
+msgstr "Controles de Acceso"
 
 #: api/models/company.py:32
 msgid "Legal Name"
@@ -140,17 +225,52 @@ msgstr "Compañía"
 msgid "Companies"
 msgstr "Compañías"
 
+#: api/models/instalment_plan.py:21 api/models/instalment_plan.py:45
+msgid "Instalment Plan"
+msgstr "Plan de Pago"
+
+#: api/models/instalment_plan.py:22
+msgid "Unique commercial name of the instalment plan."
+msgstr "Nombre comercial único del plan de pago."
+
+#: api/models/instalment_plan.py:26
+msgid "Duration"
+msgstr "Duración"
+
+#: api/models/instalment_plan.py:27
+msgid "Plan duration in months (must be greater than 0)."
+msgstr "Duración del plan en meses (debe ser mayor que 0)."
+
+#: api/models/instalment_plan.py:33
+msgid "Price"
+msgstr "Precio"
+
+#: api/models/instalment_plan.py:34
+msgid "Total plan price in currency units (must be greater than 0)."
+msgstr "Precio total del plan en unidades de moneda (debe ser mayor que 0)."
+
+#: api/models/instalment_plan.py:38
+msgid "Status"
+msgstr "Estado"
+
+#: api/models/instalment_plan.py:39
+msgid "Indicates whether the plan is active and available for new contracts."
+msgstr "Indica si el plan está activo y disponible para nuevos contratos."
+
+#: api/models/instalment_plan.py:46
+msgid "Instalment Plans"
+msgstr "Planes de Pago"
+
+#: api/models/instalment_plan.py:61
+msgid ""
+"Contract verification is unavailable until the Contract model is integrated."
+msgstr ""
+"La verificación de contratos no está disponible hasta que se integre el "
+"modelo Contract."
+
 #: api/models/member.py:18 api/models/person.py:39
 msgid "Person"
 msgstr "Persona"
-
-#: api/models/member.py:21 api/models/venue.py:88
-msgid "Venue"
-msgstr "Sede"
-
-#: api/models/member.py:26
-msgid "Member"
-msgstr "Socio"
 
 #: api/models/member.py:27
 msgid "Members"
@@ -166,11 +286,11 @@ msgstr "CIF/NIF/NIE"
 
 #: api/models/person.py:27
 msgid "First name"
-msgstr "Nombre"
+msgstr "Nombres"
 
 #: api/models/person.py:28
 msgid "Last name"
-msgstr "Apellido"
+msgstr "Apellidos"
 
 #: api/models/person.py:29
 msgid "Date of birth"
@@ -185,8 +305,8 @@ msgid "Select the company to which this venue belongs."
 msgstr "Seleccione la compañía a la que pertenece esta sede."
 
 #: api/models/venue.py:35
-msgid "Nombre"
-msgstr ""
+msgid "Name"
+msgstr "Nombre"
 
 #: api/models/venue.py:36
 msgid "Enter the name of the venue."
@@ -223,6 +343,3 @@ msgstr "Sedes"
 #: api/validators.py:21
 msgid "Enter a valid Spanish CIF."
 msgstr "Introduzca un CIF español válido."
-
-#~ msgid "Name"
-#~ msgstr "Nombre"

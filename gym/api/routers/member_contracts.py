@@ -8,7 +8,7 @@ from ninja.errors import HttpError
 from ninja.pagination import LimitOffsetPagination, paginate
 from pydantic import ValidationError
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.schemas.member_contracts import MemberContractOut
 
 logger = logging.getLogger(__name__)

@@ -4,10 +4,20 @@ from datetime import date
 from unittest.mock import patch
 
 import pytest
-from django.contrib.auth.models import Permission, User
+from django.contrib.auth.models import Group, Permission, User
+from django.core.management import call_command
+from django.utils import timezone
 
 from api.auth import _create_token
-from api.models import AccessControl, Company, Member, Person, Venue
+from api.models import (
+    AccessControl,
+    Company,
+    InstalmentPlan,
+    Member,
+    Person,
+    Venue,
+)
+from api.services.contract_service import formalize_contract
 
 
 @pytest.fixture
@@ -25,10 +35,9 @@ def staff_user(db):
 
 @pytest.fixture
 def staff_headers(staff_user):
-    """Return Bearer JWT headers for the authorized reception operator."""
+    """Return real Bearer JWT headers for the authorized reception operator."""
     token = _create_token(staff_user.pk)
-    with patch("api.routers.access_control._authorize_reception_operator"):
-        yield {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture
@@ -351,16 +360,129 @@ def test_register_entry_idempotency_conflict_on_different_payload(
 
 
 @pytest.mark.django_db
-def test_entry_denied_without_employee_model(client, staff_user, gym_setup):
-    """An authenticated user with Django permission alone is not an Employee."""
-    token = _create_token(staff_user.pk)
-    response = client.post(
+def test_entry_denied_for_authenticated_user_without_accesscontrol_permission(
+    client, gym_setup
+):
+    """An authenticated user without api.add_accesscontrol (incl. is_staff alone) is denied."""
+    plain_user = User.objects.create_user(
+        username="plain_no_perm",
+        email="plain@gym.test",
+        password="PlainPassword123",
+    )
+    staff_only = User.objects.create_user(
+        username="staff_no_perm",
+        email="staff_np@gym.test",
+        password="StaffPassword123",
+        is_staff=True,
+    )
+    call_command("load_initial_groups", verbosity=0)
+    socio_user = gym_setup["active_member_account"]
+    socio_user.groups.add(Group.objects.get(name="Socios"))
+
+    for account in (plain_user, staff_only, socio_user):
+        token = _create_token(account.pk)
+        response = client.post(
+            "/entries/",
+            json={"dni_nie": "87654321X", "venue_id": gym_setup["active_venue"].id},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 403
+
+    inactive_operator = User.objects.create_user(
+        username="inactive_op",
+        email="inact_op@gym.test",
+        password="Password123",
+        is_active=False,
+    )
+    inactive_operator.user_permissions.add(
+        Permission.objects.get(
+            content_type__app_label="api", codename="add_accesscontrol"
+        )
+    )
+    inact_resp = client.post(
         "/entries/",
         json={"dni_nie": "87654321X", "venue_id": gym_setup["active_venue"].id},
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": f"Bearer {_create_token(inactive_operator.pk)}"},
     )
-    assert response.status_code == 403
+    assert inact_resp.status_code == 401
     assert AccessControl.objects.count() == 0
+
+    superuser = User.objects.create_superuser(
+        username="super_op", email="super@gym.test", password="Password123"
+    )
+    super_resp = client.post(
+        "/entries/",
+        json={"dni_nie": "99999999R", "venue_id": gym_setup["active_venue"].id},
+        headers={"Authorization": f"Bearer {_create_token(superuser.pk)}"},
+    )
+    assert super_resp.status_code == 404
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("group_name", ["Empleados", "Administrador"])
+def test_entry_allowed_for_real_group_operators_and_e2e_lifecycle(
+    client, gym_setup, group_name
+):
+    """Real Empleados/Administrador operators succeed end-to-end across US-07 -> US-14 -> US-21 -> US-14."""
+    call_command("load_initial_groups", verbosity=0)
+    operator = User.objects.create_user(
+        username=f"op_{group_name.lower()}",
+        email=f"op_{group_name.lower()}@gym.test",
+        password="Password123!",
+        is_staff=(group_name == "Administrador"),
+    )
+    operator.groups.add(Group.objects.get(name=group_name))
+    op_headers = {"Authorization": f"Bearer {_create_token(operator.pk)}"}
+
+    venue = gym_setup["active_venue"]
+    member = gym_setup["active_member"]
+    plan = InstalmentPlan.objects.create(
+        name=f"Plan {group_name}", duration=1, price="45.00", status=True
+    )
+    now = timezone.now()
+    contract = formalize_contract(
+        member_id=member.id,
+        instalment_plan_id=plan.id,
+        venue_id=venue.id,
+        start_date=now,
+        amount=plan.price,
+        now=now,
+    )
+
+    first_entry = client.post(
+        "/entries/",
+        json={"dni_nie": member.person.dni_nie, "venue_id": venue.id},
+        headers=op_headers,
+    )
+    assert first_entry.status_code == 201
+    assert first_entry.json()["result"] == "allowed"
+    assert first_entry.json()["registered_by_id"] == operator.id
+
+    second_entry = client.post(
+        "/entries/",
+        json={"dni_nie": member.person.dni_nie, "venue_id": venue.id},
+        headers=op_headers,
+    )
+    assert second_entry.status_code == 201
+    assert second_entry.json()["id"] != first_entry.json()["id"]
+
+    if group_name == "Administrador":
+        cancel_resp = client.post(
+            f"/contracts/{contract.id}/cancellations",
+            json={"observation": "Baja voluntaria"},
+            headers=op_headers,
+        )
+        assert cancel_resp.status_code == 201
+        denied_after_cancel = client.post(
+            "/entries/",
+            json={"dni_nie": member.person.dni_nie, "venue_id": venue.id},
+            headers=op_headers,
+        )
+        assert denied_after_cancel.status_code == 403
+        assert denied_after_cancel.json()["result"] == "denied"
+        assert AccessControl.objects.filter(member=member).count() == 3
+    else:
+        assert AccessControl.objects.filter(member=member).count() == 2
 
 
 @pytest.mark.django_db

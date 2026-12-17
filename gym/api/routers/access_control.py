@@ -50,6 +50,9 @@ def _authorize_reception_operator(user) -> None:
             "An active employee profile with access-control permissions is required.",
         )
 
+    if getattr(user, "is_active", False) and user.has_perm("api.add_accesscontrol"):
+        return
+
     raise HttpError(
         403,
         "You do not have employee permissions to register member entries.",

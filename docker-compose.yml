@@ -13,10 +13,11 @@ services:
     networks:
       - gym_net
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      test: ["CMD", "mysql", "-h", "localhost", "-u", "${DB_USER}", "-p${DB_PASSWORD}", "-e", "SELECT 1"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
   phpmyadmin:
     image: phpmyadmin:latest
@@ -34,8 +35,19 @@ services:
   api:
     build: .
     command: >
-      sh -c "uv run python manage.py migrate &&
-             uv run python manage.py runserver 0.0.0.0:8000"
+      sh -c "until uv run --no-sync python manage.py check --database default 2>/dev/null; do
+               echo 'Waiting for database...'; sleep 3;
+             done &&
+             uv run --no-sync python manage.py compilemessages &&
+             uv run --no-sync python manage.py collectstatic --noinput &&
+             uv run --no-sync python manage.py migrate &&
+             uv run --no-sync python manage.py load_initial_groups &&
+             uv run --no-sync python manage.py createsuperuser --noinput 2>/dev/null || true &&
+             uv run --no-sync python manage.py runserver 0.0.0.0:8000"
+    environment:
+      DJANGO_SUPERUSER_USERNAME: ${DJANGO_SUPERUSER_USERNAME:-admin}
+      DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-admin@example.com}
+      DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD}
     # volumes:
     #   - ./gym:/app
     ports:

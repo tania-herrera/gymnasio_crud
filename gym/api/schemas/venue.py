@@ -28,7 +28,7 @@ class VenueIn(ModelSchema):
     class Meta:
         model = Venue
         fields = [
-            "company_id",
+            "company",
             "name",
             "address",
             "city",

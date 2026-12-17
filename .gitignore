@@ -13,7 +13,7 @@ __pycache__
 *.code-workspace
 
 # System data
-logs/*.log
+gym/logs/*.log
 
 # Sqlite3
 *.sqlite3
@@ -30,3 +30,9 @@ staticfiles/
 # Python virtual environments
 .venv/
 venv/
+
+# Local-only US-08 ORM test support (do not commit)
+gym/us08_test_support/
+gym/config/settings_us08_test.py
+gym/tests/test_payment_orm_local.py
+gym/US08_PRUEBAS_LOCALES.md

@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 
+from importlib.util import find_spec
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -39,6 +40,7 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "True") == "True"
+DEBUG_TOOLBAR_ENABLED = DEBUG and find_spec("debug_toolbar") is not None
 
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
@@ -46,13 +48,13 @@ ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 # Application definition
 
 INSTALLED_APPS = [
+    "grappelli",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "debug_toolbar",
     "ninja",
     "phonenumber_field",
     "api",
@@ -60,21 +62,25 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
+
+if DEBUG_TOOLBAR_ENABLED:
+    INSTALLED_APPS.append("debug_toolbar")
+    MIDDLEWARE.append("debug_toolbar.middleware.DebugToolbarMiddleware")
 
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "gym" / "templates"],
+        "DIRS": [Path(__file__).resolve().parent.parent / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -108,7 +114,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": str(BASE_DIR) + os.sep + "db.sqlite3",
+            "NAME": str(BASE_DIR) + os.sep + "data" + os.sep + "db.sqlite3",
         }
     }
 
@@ -148,7 +154,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+# Path(__file__).parent.parent = gym/ en dev, /app en Docker
+STATIC_ROOT = Path(__file__).resolve().parent.parent / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "assets"]
+STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 
 # Email
@@ -169,7 +178,8 @@ INTERNAL_IPS = [
 
 # https://docs.djangoproject.com/en/6.1/ref/settings/#std:setting-USE_L10N
 LOCALE_PATHS = [
-    os.path.join(BASE_DIR, "locale"),  # Directory where translations will be stored
+    # Path(__file__).parent.parent = gym/ en dev, /app en Docker
+    Path(__file__).resolve().parent.parent / "locale",
 ]
 
 LANGUAGES = [

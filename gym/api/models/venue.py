@@ -1,7 +1,7 @@
 """Venue Model for the gym API."""
 
 from django.db import models
-from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _
 from phonenumber_field.modelfields import PhoneNumberField
 
 from localflavor.es.es_provinces import PROVINCE_CHOICES
@@ -23,7 +23,7 @@ class Venue(models.Model):
         models.Model: Venue instance.
     """
 
-    company_id = models.OneToOneField(
+    company = models.OneToOneField(
         Company,
         on_delete=models.CASCADE,
         verbose_name=_("Company"),
@@ -83,9 +83,10 @@ class Venue(models.Model):
     )
 
     class Meta:
+        db_table = "venue"
         ordering = ["name"]
         verbose_name = _("Venue")
         verbose_name_plural = _("Venues")
 
     def __str__(self):
-        return f"{self.name} ({self.company_id.name})"
+        return f"{self.name} ({self.company.name})"

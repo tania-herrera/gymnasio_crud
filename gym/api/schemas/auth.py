@@ -1,6 +1,10 @@
 """Schemas for the Gym REST API."""
 
+from typing import Optional
+
 from ninja import Schema
+
+from api.schemas.persons import PersonRegistrationIn
 
 
 class LoginIn(Schema):
@@ -24,6 +28,7 @@ class RegisterIn(Schema):
     username: str
     email: str
     password: str
+    person: Optional[PersonRegistrationIn] = None
 
 
 class TokenOut(Schema):

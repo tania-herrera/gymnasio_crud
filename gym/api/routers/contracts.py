@@ -9,6 +9,7 @@ from ninja.errors import HttpError
 from api.exceptions import PaymentRegistrationError
 from api.logs import get
 from api.models import Contract, ContractStatusHistory
+from api.permissions import has_operator_perm, is_active_user
 from api.routers.contract_cancellations import register_contract_cancellations
 from api.schemas.contracts import (
     ContractIn,
@@ -161,6 +162,7 @@ def create_contract(
     response={
         200: ContractOut,
         401: ContractError,
+        403: ContractError,
         404: ContractError,
         422: ContractValidationError,
         500: ContractError,
@@ -178,11 +180,34 @@ def get_contract(
     """Retrieve a formalized contract without modifying records."""
 
     try:
-        contract = Contract.objects.select_related("instalment_plan", "payment").get(
-            pk=contract_id
-        )
+        qs = Contract.objects.select_related("instalment_plan", "payment")
+        if has_operator_perm(request.auth, "api.view_contract"):
+            contract = qs.get(pk=contract_id)
+        elif is_active_user(request.auth) and request.auth.has_perm(
+            "api.view_contract"
+        ):
+            contract = qs.filter(
+                pk=contract_id, member__person__user_id=request.auth.pk
+            ).first()
+            if contract is None:
+                logger.warning(
+                    "get_contract: access denied id=%s (user=%s)",
+                    contract_id,
+                    request.auth,
+                )
+                raise HttpError(403, "Forbidden")
+        else:
+            logger.warning(
+                "get_contract: access denied id=%s (user=%s)",
+                contract_id,
+                request.auth,
+            )
+            raise HttpError(403, "Forbidden")
         logger.debug("get_contract: id=%s (user=%s)", contract_id, request.auth)
         return serialize_contract(contract)
+
+    except HttpError:
+        raise
 
     except Contract.DoesNotExist:
         logger.debug(

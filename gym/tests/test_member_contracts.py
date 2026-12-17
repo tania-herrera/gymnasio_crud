@@ -148,3 +148,24 @@ def test_contract_route_rejects_invalid_input_and_missing_member():
     response = client.get("/999999/contracts")
     assert response.status_code == 404
     assert response.json() == {"detail": "Member not found"}
+
+
+@pytest.mark.django_db
+def test_contract_route_checks_can_view_before_lookup():
+    from ninja import Router
+    from ninja.testing import TestClient
+
+    from api.models import Member
+    from api.routers.member_contracts import register_member_contracts
+
+    router = Router()
+    register_member_contracts(
+        router,
+        Member,
+        None,
+        None,
+        can_view=lambda user, member_id: user == "operator",
+    )
+    client = TestClient(router)
+    assert client.get("/999999/contracts", auth="denied").status_code == 403
+    assert client.get("/999999/contracts", auth="operator").status_code == 404

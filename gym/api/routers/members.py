@@ -11,6 +11,7 @@ from ninja.pagination import paginate
 
 from api.logs import get
 from api.models import Contract, ContractStatusHistory, Member, Payment, Person, Venue
+from api.permissions import can_access_member_resource
 from api.routers.member_contracts import register_member_contracts
 from api.routers.member_payments import register_member_payments
 from api.schemas.members import (
@@ -296,14 +297,32 @@ def deactivate_member(request, member_id: int):
     return Status(200, member)
 
 
-def _can_view_member_payments(user) -> bool:
-    """Allow active authenticated operators holding api.view_payment (US-10)."""
-    return bool(
-        user is not None
-        and getattr(user, "is_active", False)
-        and user.has_perm("api.view_payment")
-    )
+def _can_view_member_contracts(user, member_id: int) -> bool:
+    """Allow authorized operators or the member owner holding api.view_contract (US-09)."""
+    return can_access_member_resource(user, member_id, "api.view_contract")
 
 
-register_member_contracts(router, Member, Contract, ContractStatusHistory)
-register_member_payments(router, Member, Payment, _can_view_member_payments)
+def _can_view_member_payments(user, member_id: int) -> bool:
+    """Allow authorized operators or the member owner holding api.view_payment (US-10)."""
+    return can_access_member_resource(user, member_id, "api.view_payment")
+
+
+def _can_export_member_payments(user, member_id: int) -> bool:
+    """Separate export policy allowing operators or member owners holding api.view_payment (US-10 CSV)."""
+    return can_access_member_resource(user, member_id, "api.view_payment")
+
+
+register_member_contracts(
+    router,
+    Member,
+    Contract,
+    ContractStatusHistory,
+    can_view=_can_view_member_contracts,
+)
+register_member_payments(
+    router,
+    Member,
+    Payment,
+    _can_view_member_payments,
+    can_export=_can_export_member_payments,
+)

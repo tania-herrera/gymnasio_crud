@@ -5,8 +5,10 @@ from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib.auth.models import Group, Permission, User
 from django.utils import timezone
 
+from api.auth import _create_token
 from api.models.contract_status import ContractStatus
 from api.models import (
     Contract,
@@ -232,12 +234,28 @@ def created_contract(client, auth_headers, request_body):
     return response.json()
 
 
-def test_get_contract(client, auth_headers, created_contract):
+@pytest.fixture
+def contract_viewer_headers(db):
+    group, _ = Group.objects.get_or_create(name="Empleados")
+    perm = Permission.objects.get(
+        content_type__app_label="api", codename="view_contract"
+    )
+    group.permissions.add(perm)
+    operator = User.objects.create_user(
+        username="contract_viewer_op",
+        email="cv@gym.test",
+        password="Password123!",
+    )
+    operator.groups.add(group)
+    return {"Authorization": f"Bearer {_create_token(operator.pk)}"}
+
+
+def test_get_contract(client, contract_viewer_headers, created_contract):
     contract_id = created_contract["id"]
 
     response = client.get(
         f"{URL}/{contract_id}",
-        headers=auth_headers,
+        headers=contract_viewer_headers,
     )
 
     assert response.status_code == 200
@@ -250,10 +268,10 @@ def test_get_contract_requires_authentication(client, created_contract):
     assert response.status_code == 401
 
 
-def test_get_contract_not_found(client, auth_headers):
+def test_get_contract_not_found(client, contract_viewer_headers):
     response = client.get(
         f"{URL}/999999",
-        headers=auth_headers,
+        headers=contract_viewer_headers,
     )
 
     assert response.status_code == 404
@@ -261,10 +279,10 @@ def test_get_contract_not_found(client, auth_headers):
 
 
 @pytest.mark.parametrize("contract_id", ["abc", "0", "-1"])
-def test_get_contract_invalid_identifier(client, auth_headers, contract_id):
+def test_get_contract_invalid_identifier(client, contract_viewer_headers, contract_id):
     response = client.get(
         f"{URL}/{contract_id}",
-        headers=auth_headers,
+        headers=contract_viewer_headers,
     )
 
     assert response.status_code == 422
@@ -280,7 +298,7 @@ def test_get_contract_invalid_identifier(client, auth_headers, contract_id):
     ],
 )
 def test_get_contract_uses_latest_history(
-    client, auth_headers, created_contract, status
+    client, contract_viewer_headers, created_contract, status
 ):
     contract_id = created_contract["id"]
 
@@ -299,7 +317,7 @@ def test_get_contract_uses_latest_history(
 
     response = client.get(
         f"{URL}/{contract_id}",
-        headers=auth_headers,
+        headers=contract_viewer_headers,
     )
 
     assert response.status_code == 200
@@ -315,7 +333,9 @@ def test_get_contract_uses_latest_history(
         assert body["cancellation"] is None
 
 
-def test_get_contract_does_not_modify_records(client, auth_headers, created_contract):
+def test_get_contract_does_not_modify_records(
+    client, contract_viewer_headers, created_contract
+):
     contract_id = created_contract["id"]
 
     def snapshot():
@@ -330,12 +350,12 @@ def test_get_contract_does_not_modify_records(client, auth_headers, created_cont
 
     first = client.get(
         f"{URL}/{contract_id}",
-        headers=auth_headers,
+        headers=contract_viewer_headers,
     )
 
     second = client.get(
         f"{URL}/{contract_id}",
-        headers=auth_headers,
+        headers=contract_viewer_headers,
     )
 
     assert first.status_code == 200
@@ -344,7 +364,9 @@ def test_get_contract_does_not_modify_records(client, auth_headers, created_cont
     assert snapshot() == before
 
 
-def test_get_contract_unexpected_error_is_safe(client, auth_headers, created_contract):
+def test_get_contract_unexpected_error_is_safe(
+    client, contract_viewer_headers, created_contract
+):
     contract_id = created_contract["id"]
 
     with patch(
@@ -353,7 +375,7 @@ def test_get_contract_unexpected_error_is_safe(client, auth_headers, created_con
     ):
         response = client.get(
             f"{URL}/{contract_id}",
-            headers=auth_headers,
+            headers=contract_viewer_headers,
         )
 
     assert response.status_code == 500

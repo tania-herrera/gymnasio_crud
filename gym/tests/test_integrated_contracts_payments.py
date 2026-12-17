@@ -6,7 +6,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth.models import Permission, User
+from django.contrib.auth.models import Group, Permission, User
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -54,7 +54,7 @@ def staff_operator(db):
 
 @pytest.fixture
 def payment_viewer(db):
-    """Active non-staff user granted only api.view_payment."""
+    """Active non-staff user granted only api.view_payment (without operator role)."""
     user = User.objects.create_user(
         username="payment_viewer",
         email="viewer@gym.test",
@@ -64,6 +64,22 @@ def payment_viewer(db):
         content_type__app_label="api", codename="view_payment"
     )
     user.user_permissions.add(perm)
+    return User.objects.get(pk=user.pk)
+
+
+@pytest.fixture
+def operator_viewer(db):
+    """Active Empleados operator granted view_contract and view_payment."""
+    group, _ = Group.objects.get_or_create(name="Empleados")
+    for codename in ("view_contract", "view_payment"):
+        perm = Permission.objects.get(content_type__app_label="api", codename=codename)
+        group.permissions.add(perm)
+    user = User.objects.create_user(
+        username="operator_viewer",
+        email="op_viewer@gym.test",
+        password="Password123!",
+    )
+    user.groups.add(group)
     return User.objects.get(pk=user.pk)
 
 
@@ -124,7 +140,7 @@ def _formalize_for(setup, start_date):
 
 @pytest.mark.django_db
 def test_int01_mounted_routes_and_no_route_collision(
-    client, auth_headers, staff_operator, payment_viewer, gym_member_setup
+    client, auth_headers, staff_operator, operator_viewer, gym_member_setup
 ):
     """INT-01: All four routes resolve on live api and do not shadow existing member routes."""
     member = gym_member_setup["member"]
@@ -133,19 +149,17 @@ def test_int01_mounted_routes_and_no_route_collision(
 
     assert client.get(f"/members/{member.id}", headers=auth_headers).status_code == 200
     assert client.get(f"/members/by-dni/{dni}", headers=auth_headers).status_code == 200
+    op_headers = _auth_header_for(operator_viewer)
     assert (
-        client.get(f"/members/{member.id}/contracts", headers=auth_headers).status_code
-        == 200
-    )
-    viewer_headers = _auth_header_for(payment_viewer)
-    assert (
-        client.get(f"/members/{member.id}/payments", headers=viewer_headers).status_code
+        client.get(f"/members/{member.id}/contracts", headers=op_headers).status_code
         == 200
     )
     assert (
-        client.get(
-            f"/members/{member.id}/payments.csv", headers=viewer_headers
-        ).status_code
+        client.get(f"/members/{member.id}/payments", headers=op_headers).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/members/{member.id}/payments.csv", headers=op_headers).status_code
         == 200
     )
     cancel_resp = client.post(
@@ -194,13 +208,14 @@ def test_int02_openapi_schema_exposes_mounted_routes():
 
 @pytest.mark.django_db
 def test_int03_us09_member_contracts_pagination_errors_and_readonly(
-    client, auth_headers, gym_member_setup
+    client, operator_viewer, gym_member_setup
 ):
     """INT-03: US-09 returns contracts ordered ascending, capped at 10, with 0 writes."""
     member = gym_member_setup["member"]
+    op_headers = _auth_header_for(operator_viewer)
     assert client.get(f"/members/{member.id}/contracts").status_code == 401
     assert (
-        client.get("/members/999999/contracts", headers=auth_headers).status_code == 404
+        client.get("/members/999999/contracts", headers=op_headers).status_code == 404
     )
 
     base = timezone.now()
@@ -209,10 +224,10 @@ def test_int03_us09_member_contracts_pagination_errors_and_readonly(
 
     with CaptureQueriesContext(connection) as ctx:
         page1 = client.get(
-            f"/members/{member.id}/contracts?limit=30&offset=0", headers=auth_headers
+            f"/members/{member.id}/contracts?limit=30&offset=0", headers=op_headers
         )
         page2 = client.get(
-            f"/members/{member.id}/contracts?limit=10&offset=10", headers=auth_headers
+            f"/members/{member.id}/contracts?limit=10&offset=10", headers=op_headers
         )
 
     _assert_no_db_writes(ctx.captured_queries)
@@ -238,10 +253,11 @@ def test_int04_us10_authorization_policy(
     user,
     staff_operator,
     payment_viewer,
+    operator_viewer,
     gym_member_setup,
     suffix,
 ):
-    """INT-04: US-10 JSON/CSV enforce active user + api.view_payment permission."""
+    """INT-04: US-10 JSON/CSV enforce operator role or object ownership + api.view_payment."""
     member = gym_member_setup["member"]
     path = f"/members/{member.id}/payments{suffix}"
 
@@ -254,6 +270,7 @@ def test_int04_us10_authorization_policy(
         == 403
     )
     assert client.get(path, headers=_auth_header_for(staff_operator)).status_code == 403
+    assert client.get(path, headers=_auth_header_for(payment_viewer)).status_code == 403
 
     inactive_super = User.objects.create_user(
         username=f"inactive_super_{suffix or 'json'}",
@@ -276,7 +293,9 @@ def test_int04_us10_authorization_policy(
     inactive_perm.user_permissions.add(perm)
     assert client.get(path, headers=_auth_header_for(inactive_perm)).status_code == 401
 
-    assert client.get(path, headers=_auth_header_for(payment_viewer)).status_code == 200
+    assert (
+        client.get(path, headers=_auth_header_for(operator_viewer)).status_code == 200
+    )
 
     active_super = User.objects.create_user(
         username=f"active_super_{suffix or 'json'}",
@@ -289,11 +308,11 @@ def test_int04_us10_authorization_policy(
 
 @pytest.mark.django_db
 def test_int05_us10_json_and_csv_parity_and_readonly(
-    client, payment_viewer, gym_member_setup
+    client, operator_viewer, gym_member_setup
 ):
     """INT-05: US-10 JSON pagination and CSV export return identical ordered data with 0 writes."""
     member = gym_member_setup["member"]
-    headers = _auth_header_for(payment_viewer)
+    headers = _auth_header_for(operator_viewer)
     base = timezone.now()
     for idx in range(12):
         _formalize_for(gym_member_setup, base + timedelta(days=idx * 40))
@@ -409,12 +428,12 @@ def test_int06_us21_cancellation_auth_idempotency_and_conflicts(
 
 @pytest.mark.django_db
 def test_int07_cross_story_preservation_after_cancellation(
-    client, staff_operator, payment_viewer, gym_member_setup
+    client, staff_operator, operator_viewer, gym_member_setup
 ):
     """INT-07: Cancelling preserves US-10 payment history and US-07 idempotent replay."""
     member = gym_member_setup["member"]
     staff_headers = _auth_header_for(staff_operator)
-    viewer_headers = _auth_header_for(payment_viewer)
+    viewer_headers = _auth_header_for(operator_viewer)
 
     payload = {
         "member_id": member.id,
@@ -437,7 +456,7 @@ def test_int07_cross_story_preservation_after_cancellation(
     )
     assert cancelled.status_code == 201
 
-    us09 = client.get(f"/members/{member.id}/contracts", headers=staff_headers)
+    us09 = client.get(f"/members/{member.id}/contracts", headers=viewer_headers)
     assert us09.status_code == 200
     item = us09.json()["items"][0]
     assert item["id"] == contract_id

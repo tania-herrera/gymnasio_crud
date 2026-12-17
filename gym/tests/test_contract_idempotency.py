@@ -9,6 +9,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 import pytest
 
 from api.auth import _create_token
@@ -487,9 +488,23 @@ def test_get_contract_does_not_write_to_any_table_including_idempotency(
 
     before = snapshot()
 
+    group, _ = Group.objects.get_or_create(name="Empleados")
+    perm = Permission.objects.get(
+        content_type__app_label="api", codename="view_contract"
+    )
+    group.permissions.add(perm)
+    viewer = get_user_model().objects.create_user(
+        username="idem_contract_viewer", password="Password123!"
+    )
+    viewer.groups.add(group)
+    viewer_headers = {
+        "Authorization": f"Bearer {_create_token(viewer.pk)}",
+        "Idempotency-Key": str(uuid4()),
+    }
+
     response = client.get(
         f"{URL}/{contract_id}",
-        headers={**idempotent_headers, "Idempotency-Key": str(uuid4())},
+        headers=viewer_headers,
     )
 
     assert response.status_code == 200

@@ -56,7 +56,7 @@ def _serialize(row) -> MemberContractOut:
 
 
 def register_member_contracts(
-    router: Router, member_model, contract_model, history_model
+    router: Router, member_model, contract_model, history_model, *, can_view=None
 ):
     @router.get(
         "/{member_id}/contracts",
@@ -66,12 +66,19 @@ def register_member_contracts(
             "Read-only, ordered by contract ID ascending. Default and maximum page "
             "size: 10. Larger limits are reduced to 10. Offset defaults to 0. "
             "Count is the member's total before pagination. "
-            "401: Unauthorized. 404: Member not found. 422: Invalid parameters. "
-            "500: Internal server error."
+            "401: Unauthorized. 403: Forbidden. 404: Member not found. "
+            "422: Invalid parameters. 500: Internal server error."
         ),
     )
     @paginate(LimitOffsetPagination, max_limit=10)
     def list_member_contracts(request, member_id: int = Path(..., gt=0)):
+        if can_view is not None and not can_view(request.auth, member_id):
+            logger.warning(
+                "list_member_contracts: access denied member_id=%s (user=%s)",
+                member_id,
+                request.auth,
+            )
+            raise HttpError(403, "Forbidden")
         if not member_model.objects.filter(pk=member_id).exists():
             logger.debug(
                 "list_member_contracts: member_id=%s not found (user=%s)",

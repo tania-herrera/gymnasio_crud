@@ -29,7 +29,9 @@ def history():
     rows.__getitem__ = Mock(return_value=[row])
     rows.iterator.return_value = iter([row])
     router = Router()
-    register_member_payments(router, members, payments, lambda user: user == "allowed")
+    register_member_payments(
+        router, members, payments, lambda user, member_id: user == "allowed"
+    )
     return TestClient(router), members, payments, rows
 
 
@@ -141,3 +143,23 @@ def test_invalid_payment_output_returns_safe_500(history, caplog, suffix, field,
     assert "Content-Disposition" not in response.headers
     assert "Invalid payment output" in caplog.text
     assert "private-invalid-payment-value" not in caplog.text
+
+
+def test_separate_export_policy_is_enforced_independently():
+    members, payments = Mock(), Mock()
+    rows = payments.objects.filter.return_value.order_by.return_value
+    rows.count.return_value = 0
+    rows.__getitem__ = Mock(return_value=[])
+    rows.iterator.return_value = iter([])
+    router = Router()
+    register_member_payments(
+        router,
+        members,
+        payments,
+        lambda user, member_id: user in ("viewer", "exporter"),
+        can_export=lambda user, member_id: user == "exporter",
+    )
+    client = TestClient(router)
+    assert client.get("/2/payments", auth="viewer").status_code == 200
+    assert client.get("/2/payments.csv", auth="viewer").status_code == 403
+    assert client.get("/2/payments.csv", auth="exporter").status_code == 200

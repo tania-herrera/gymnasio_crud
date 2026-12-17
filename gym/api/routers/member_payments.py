@@ -46,11 +46,14 @@ def _payment(row) -> MemberPaymentOut:
         raise HttpError(500, "Internal server error") from None
 
 
-def register_member_payments(router: Router, member_model, payment_model, can_view):
+def register_member_payments(
+    router: Router, member_model, payment_model, can_view, *, can_export=None
+):
     """Require the shared authorization policy before exposing either route."""
+    export_policy = can_export if can_export is not None else can_view
 
-    def history(request, member_id):
-        if not can_view(request.auth):
+    def history(request, member_id, policy):
+        if not policy(request.auth, member_id):
             logger.warning(
                 "member_payments: access denied member_id=%s (user=%s)",
                 member_id,
@@ -80,7 +83,7 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
         limit: int = Query(10, ge=1),
         offset: int = Query(0, ge=0),
     ):
-        rows = history(request, member_id)
+        rows = history(request, member_id, can_view)
         total = rows.count()
         page = rows[offset : offset + min(limit, 10)]
         logger.debug(
@@ -104,7 +107,7 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
         },
     )
     def export_payments(request, member_id: int = Path(..., gt=0)):
-        rows = history(request, member_id)
+        rows = history(request, member_id, export_policy)
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = (
             f'attachment; filename="payments-{member_id}.csv"'

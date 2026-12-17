@@ -119,7 +119,7 @@ def register_contract_cancellations(
             raise HttpError(422, str(exc)) from None
         except ContractStateInconsistencyError as exc:
             logger.error(
-                "cancel_contract: inconsistency contract_id=%s code=%s (user=%s)",
+                "Contract cancellation inconsistency: contract_id=%s code=%s (user=%s)",
                 contract_id,
                 exc.reason_code,
                 request.auth,

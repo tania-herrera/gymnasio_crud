@@ -126,7 +126,7 @@ def test_past_start_is_rejected(payload):
     ],
 )
 def test_invalid_payment_rolls_back(payload, amount):
-    from api.services.payment_service import PaymentRegistrationError
+    from api.exceptions import PaymentRegistrationError
 
     payload["amount"] = Decimal(amount)
 

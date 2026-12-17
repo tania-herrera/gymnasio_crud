@@ -22,7 +22,7 @@ from api.services.contract_service import (
     formalize_contract,
     formalize_contract_idempotent,
 )
-from api.services.payment_service import PaymentRegistrationError
+from api.exceptions import PaymentRegistrationError
 
 
 logger = logging.getLogger(__name__)

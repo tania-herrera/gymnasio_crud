@@ -5,7 +5,7 @@ Contract model is integrated into the shared app. The final model must expose
 contract as a unique ForeignKey, as specified by ER v0.6 / CT-04.
 """
 
-from api.services.payment_service import DuplicatePaymentError
+from api.exceptions import DuplicatePaymentError
 
 
 class DjangoPaymentStore:

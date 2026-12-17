@@ -38,7 +38,7 @@ class Person(models.Model):
     class Meta:
         db_table = "person"
         verbose_name = _("Person")
-        verbose_name_plural = _("People")
+        verbose_name_plural = _("Persons")
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.dni_nie})"

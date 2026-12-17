@@ -3,7 +3,17 @@
 from django.contrib import admin
 from django.contrib.auth.models import Group, User  # noqa: F401 — registered by auth
 
-from api.models import AccessControl, Company, InstalmentPlan, Member, Person, Venue
+from api.models import (
+    AccessControl,
+    Company,
+    Contract,
+    ContractStatusHistory,
+    InstalmentPlan,
+    Member,
+    Person,
+    Payment,
+    Venue,
+)
 
 
 @admin.register(AccessControl)
@@ -66,3 +76,18 @@ class VenueAdmin(admin.ModelAdmin):
     list_filter = ("city", "province", "status")
     search_fields = ("name", "company__name")
     ordering = ("-status",)
+
+
+@admin.register(Contract)
+class ContractAdmin(admin.ModelAdmin):
+    list_display = ("member", "instalment_plan", "venue", "start_date", "end_date")
+
+
+@admin.register(ContractStatusHistory)
+class ContractStatusHistoryAdmin(admin.ModelAdmin):
+    list_display = ("contract", "status", "changed_at")
+
+
+@admin.register(Payment)
+class PaymentAdmin(admin.ModelAdmin):
+    list_display = ("contract", "amount", "payment_date")

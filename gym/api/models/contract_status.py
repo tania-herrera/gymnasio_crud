@@ -6,6 +6,8 @@ from django.utils.translation import gettext_lazy as _
 
 
 class ContractStatus(models.TextChoices):
+    """Canonical contract status codes shared by the contracting workflows."""
+
     PENDING_PAYMENT = "pending_payment", _("Pending payment")
     PENDING_START = "pending_start", _("Pending start")
     ACTIVE = "active", _("Active")

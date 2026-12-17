@@ -7,39 +7,15 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Protocol
 
+from api.exceptions import (
+    CancellationConflictError,
+    CancellationNotAllowedError,
+    ContractNotFoundError,
+    ContractStateInconsistencyError,
+    DuplicateCancellationError,
+    InvalidCancellationDataError,
+)
 from api.models.contract_status import ContractStatus
-
-
-class ContractCancellationError(Exception):
-    """Base exception for contract cancellation domain errors."""
-
-
-class InvalidCancellationDataError(ContractCancellationError):
-    """Raised when cancellation input does not satisfy CT-05."""
-
-
-class ContractNotFoundError(ContractCancellationError):
-    """Raised when the target contract does not exist."""
-
-
-class CancellationNotAllowedError(ContractCancellationError):
-    """Raised when the contract state or validity period forbids cancellation."""
-
-
-class CancellationConflictError(ContractCancellationError):
-    """Raised when a retry conflicts with an already recorded cancellation."""
-
-
-class ContractStateInconsistencyError(ContractCancellationError):
-    """Raised when persisted contract data cannot represent a valid state."""
-
-    def __init__(self, reason_code: str, message: str = "Inconsistent contract state"):
-        super().__init__(message)
-        self.reason_code = reason_code
-
-
-class DuplicateCancellationError(Exception):
-    """Repository signal that a concurrent transaction already cancelled the contract."""
 
 
 class ContractRecord(Protocol):

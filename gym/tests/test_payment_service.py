@@ -1,4 +1,4 @@
-"""Unit tests for US-08 payment registration rules (CT-04)."""
+"""Unit tests for US-08 payment registration rules"""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -7,12 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from api.models.contract_status import ContractStatus
-from api.services.payment_service import (
+from api.exceptions import (
     DuplicatePaymentError,
     InvalidPaymentDataError,
     PaymentConflictError,
     PaymentNotAllowedError,
+)
+from api.models.contract_status import ContractStatus
+from api.services.payment_service import (
     register_payment,
 )
 

@@ -1,4 +1,4 @@
-"""Application service for registering the one-time payment in US-08."""
+"""Application service for registering the one-time payment"""
 
 from __future__ import annotations
 
@@ -6,31 +6,13 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Protocol
 
+from api.exceptions import (
+    DuplicatePaymentError,
+    InvalidPaymentDataError,
+    PaymentConflictError,
+    PaymentNotAllowedError,
+)
 from api.models.contract_status import ContractStatus
-
-
-class PaymentRegistrationError(Exception):
-    """Base exception for payment registration errors."""
-
-
-class InvalidPaymentDataError(PaymentRegistrationError):
-    """Raised when payment data does not satisfy CT-04."""
-
-
-class PaymentNotAllowedError(PaymentRegistrationError):
-    """Raised when the contract is not in the formalization payment step."""
-
-
-class PaymentConflictError(PaymentRegistrationError):
-    """Raised when a contract already has a different payment result."""
-
-
-class DuplicatePaymentError(Exception):
-    """Repository signal that a payment already exists for the contract.
-
-    The service re-reads that payment and decides whether the retry is
-    equivalent or conflicts with the previously confirmed result.
-    """
 
 
 class PlanForPayment(Protocol):

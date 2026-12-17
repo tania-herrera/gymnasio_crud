@@ -178,7 +178,8 @@ INTERNAL_IPS = [
 
 # https://docs.djangoproject.com/en/6.1/ref/settings/#std:setting-USE_L10N
 LOCALE_PATHS = [
-    os.path.join(BASE_DIR, "locale"),  # Directory where translations will be stored
+    # Path(__file__).parent.parent = gym/ en dev, /app en Docker
+    Path(__file__).resolve().parent.parent / "locale",
 ]
 
 LANGUAGES = [

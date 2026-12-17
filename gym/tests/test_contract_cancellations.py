@@ -10,7 +10,7 @@ from ninja import NinjaAPI, Router
 from ninja.testing import TestClient
 from pydantic import ValidationError
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.routers.contract_cancellations import (
     is_admin_operator,
     register_contract_cancellations,

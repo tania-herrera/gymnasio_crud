@@ -5,7 +5,7 @@ from typing import Literal
 from ninja import Schema
 from pydantic import Field, field_validator
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.schemas.member_contracts import ContractCancellationOut
 
 

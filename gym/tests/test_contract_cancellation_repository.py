@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from django.db import IntegrityError
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.repositories.contract_cancellation_repository import (
     DjangoContractCancellationStore,
 )

@@ -6,7 +6,7 @@ be developed and validated before US-07 models are integrated into develop.
 
 from django.db import IntegrityError, transaction
 
-from api.contract_status import ContractStatus
+from api.models.contract_status import ContractStatus
 from api.services.contract_cancellation_service import DuplicateCancellationError
 
 

@@ -93,7 +93,7 @@ Si una contratación conserva como último evento `active` o `pending_start` per
 
 ## 5. Componentes existentes reutilizados
 
-- `api.contract_status.ContractStatus` y `contract_status_constraint` (PR #55).
+- `api.models.contract_status.ContractStatus` y `contract_status_constraint` (PR #55).
 - `api.schemas.member_contracts.ContractCancellationOut` (US-09, PR #54).
 - `api.routers.member_contracts.register_member_contracts` (validación cruzada US-09).
 - `api.routers.member_payments.register_member_payments` (validación cruzada US-10, PR #60).

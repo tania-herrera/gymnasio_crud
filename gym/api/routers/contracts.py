@@ -8,7 +8,8 @@ from ninja.errors import HttpError
 
 from api.exceptions import PaymentRegistrationError
 from api.logs import get
-from api.models import Contract
+from api.models import Contract, ContractStatusHistory
+from api.routers.contract_cancellations import register_contract_cancellations
 from api.schemas.contracts import (
     ContractIn,
     ContractOut,
@@ -194,3 +195,6 @@ def get_contract(
             "get_contract: unexpected error id=%s (user=%s)", contract_id, request.auth
         )
         raise HttpError(500, "Internal server error") from None
+
+
+register_contract_cancellations(router, Contract, ContractStatusHistory)

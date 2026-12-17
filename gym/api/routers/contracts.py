@@ -184,7 +184,9 @@ def get_contract(
         return serialize_contract(contract)
 
     except Contract.DoesNotExist:
-        logger.debug("get_contract: id=%s not found (user=%s)", contract_id, request.auth)
+        logger.debug(
+            "get_contract: id=%s not found (user=%s)", contract_id, request.auth
+        )
         raise HttpError(404, "Contract not found.") from None
 
     except Exception:

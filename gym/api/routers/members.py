@@ -141,9 +141,13 @@ def get_member_by_dni(request, dni: str):
     try:
         member = Member.objects.select_related("person").get(person__dni_nie=normalized)
     except Member.DoesNotExist:
-        logger.debug("get_member_by_dni: dni=%s not found (user=%s)", normalized, request.auth)
+        logger.debug(
+            "get_member_by_dni: dni=%s not found (user=%s)", normalized, request.auth
+        )
         raise HttpError(404, "Member not found")
-    logger.debug("get_member_by_dni: id=%s dni=%s (user=%s)", member.id, normalized, request.auth)
+    logger.debug(
+        "get_member_by_dni: id=%s dni=%s (user=%s)", member.id, normalized, request.auth
+    )
     return member
 
 
@@ -173,7 +177,9 @@ def update_member(request, member_id: int, payload: MemberUpdateIn):
     try:
         member = Member.objects.select_related("person").get(id=member_id)
     except Member.DoesNotExist:
-        logger.warning("update_member: id=%s not found (user=%s)", member_id, request.auth)
+        logger.warning(
+            "update_member: id=%s not found (user=%s)", member_id, request.auth
+        )
         raise HttpError(404, "Member not found")
 
     data = payload.dict(exclude_unset=True)
@@ -217,7 +223,9 @@ def update_member(request, member_id: int, payload: MemberUpdateIn):
         )
         raise HttpError(409, "A person with this DNI/NIE already exists")
 
-    logger.info("update_member: id=%s fields=%s (user=%s)", member_id, list(data), request.auth)
+    logger.info(
+        "update_member: id=%s fields=%s (user=%s)", member_id, list(data), request.auth
+    )
     return member
 
 
@@ -279,6 +287,8 @@ def deactivate_member(request, member_id: int):
         )
     else:
         logger.debug(
-            "deactivate_member: id=%s already inactive (user=%s)", member_id, request.auth
+            "deactivate_member: id=%s already inactive (user=%s)",
+            member_id,
+            request.auth,
         )
     return Status(200, member)

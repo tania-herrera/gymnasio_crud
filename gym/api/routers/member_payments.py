@@ -59,7 +59,9 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
             raise HttpError(403, "Forbidden")
         if not member_model.objects.filter(pk=member_id).exists():
             logger.debug(
-                "member_payments: member_id=%s not found (user=%s)", member_id, request.auth
+                "member_payments: member_id=%s not found (user=%s)",
+                member_id,
+                request.auth,
             )
             raise HttpError(404, "Member not found")
         return payment_model.objects.filter(contract__member_id=member_id).order_by(
@@ -116,6 +118,9 @@ def register_member_payments(router: Router, member_model, payment_model, can_vi
             writer.writerow(_payment(row).model_dump(mode="json"))
             count += 1
         logger.info(
-            "export_payments: member_id=%s rows=%s (user=%s)", member_id, count, request.auth
+            "export_payments: member_id=%s rows=%s (user=%s)",
+            member_id,
+            count,
+            request.auth,
         )
         return response

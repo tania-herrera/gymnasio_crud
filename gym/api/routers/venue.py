@@ -44,7 +44,9 @@ def list_venues(request):
         list[VenueOut]: A list of all venues.
     """
     venues = Venue.objects.order_by("id")
-    logger.debug("list_venues: returned %s records (user=%s)", venues.count(), request.auth)
+    logger.debug(
+        "list_venues: returned %s records (user=%s)", venues.count(), request.auth
+    )
     return venues
 
 

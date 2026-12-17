@@ -72,7 +72,7 @@ class PersonAdmin(admin.ModelAdmin):
 
 @admin.register(Venue)
 class VenueAdmin(admin.ModelAdmin):
-    list_display = ("name", "company_id", "city", "province", "zip_code", "phone")
+    list_display = ("name", "company", "city", "province", "zip_code", "phone")
     list_filter = ("city", "province", "status")
     search_fields = ("name", "company__name")
     ordering = ("-status",)

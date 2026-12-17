@@ -23,7 +23,7 @@ class Venue(models.Model):
         models.Model: Venue instance.
     """
 
-    company_id = models.OneToOneField(
+    company = models.OneToOneField(
         Company,
         on_delete=models.CASCADE,
         verbose_name=_("Company"),
@@ -89,4 +89,4 @@ class Venue(models.Model):
         verbose_name_plural = _("Venues")
 
     def __str__(self):
-        return f"{self.name} ({self.company_id.name})"
+        return f"{self.name} ({self.company.name})"

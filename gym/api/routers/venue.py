@@ -27,7 +27,7 @@ def create_venue(request, payload: VenueIn):
         "create_venue: id=%s name=%s company_id=%s (user=%s)",
         venue.id,
         venue.name,
-        venue.company_id,
+        venue.company_id,  # Django auto-generates company_id column from company field
         request.auth,
     )
     return Status(201, venue)

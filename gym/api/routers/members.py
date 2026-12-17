@@ -22,7 +22,7 @@ from api.validators import normalize_dni_nie
 
 User = get_user_model()
 
-router = Router()
+router = Router(tags=["Members"])
 
 
 @router.post(

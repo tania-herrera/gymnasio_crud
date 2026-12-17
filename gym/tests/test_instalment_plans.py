@@ -194,8 +194,12 @@ def test_has_contracts_raises_when_contract_model_unavailable():
         duration=1,
         price=Decimal("30.00"),
     )
-    with pytest.raises(ContractCheckUnavailableError):
-        plan.has_contracts()
+    with patch(
+        "api.models.instalment_plan.apps.get_model",
+        side_effect=LookupError("Contract model unavailable"),
+    ):
+        with pytest.raises(ContractCheckUnavailableError):
+            plan.has_contracts()
 
 
 @pytest.mark.django_db

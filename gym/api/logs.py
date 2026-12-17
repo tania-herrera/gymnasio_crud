@@ -1,13 +1,17 @@
 """Logging configuration."""
 
 import logging
+import os
 import sys
 from pathlib import Path
 
 from django.conf import settings
 
-# Ruta absoluta: <repo_root>/logs/app.log
-LOG_PATH: Path = settings.BASE_DIR / "logs" / "app.log"
+# En desarrollo: gym_api_rest/gym/api/logs.py → .parent.parent = gym/
+# En Docker:     /app/api/logs.py              → .parent.parent = /app/
+# La variable LOG_PATH permite sobreescribir la ruta en cualquier entorno.
+_default_log_path = Path(__file__).resolve().parent.parent / "logs" / "app.log"
+LOG_PATH: Path = Path(os.getenv("LOG_PATH", str(_default_log_path)))
 
 _configured = False
 

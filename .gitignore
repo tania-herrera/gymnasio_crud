@@ -13,7 +13,7 @@ __pycache__
 *.code-workspace
 
 # System data
-logs/*.log
+gym/logs/*.log
 
 # Sqlite3
 *.sqlite3

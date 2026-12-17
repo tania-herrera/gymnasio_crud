@@ -30,7 +30,7 @@ def create_contract():
         tax_id="B12345678",
     )
     venue = Venue.objects.create(
-        company_id=company,
+        company=company,
         name="Contract Test Venue",
     )
     user = User.objects.create_user(

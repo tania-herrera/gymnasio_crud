@@ -100,7 +100,7 @@ def test_public_account_cannot_grant_itself_permission(client, unlinked):
 
 def test_operator_links_then_registers_member(client, unlinked, user, operator_headers):
     company = Company.objects.create(name="Gym Company", tax_id="B12345678")
-    venue = Venue.objects.create(company_id=company, name="Main Venue")
+    venue = Venue.objects.create(company=company, name="Main Venue")
     payload = registration_payload(email="ANA@example.com")
     payload["person"]["first_name"] = "Ignored"
     response = client.post("/auth/link-person", json=payload, headers=operator_headers)

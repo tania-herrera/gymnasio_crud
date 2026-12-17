@@ -28,7 +28,7 @@ def company(db):
 @pytest.fixture
 def venue_payload(company):
     return {
-        "company_id_id": company.pk,
+        "company_id": company.pk,
         "name": "Test Venue",
         "address": "Calle Mayor 2",
         "city": "Madrid",
@@ -43,7 +43,7 @@ def venue_payload(company):
 @pytest.fixture
 def venue(venue_payload, company):
     return Venue.objects.create(
-        company_id=company,
+        company=company,
         name=venue_payload["name"],
         address=venue_payload["address"],
         city=venue_payload["city"],

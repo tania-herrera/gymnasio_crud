@@ -40,7 +40,7 @@ def gym_setup(db):
         province="28",
     )
     active_venue = Venue.objects.create(
-        company_id=company,
+        company=company,
         name="Madrid Norte",
         province="28",
         status=True,
@@ -52,7 +52,7 @@ def gym_setup(db):
         province="28",
     )
     inactive_venue = Venue.objects.create(
-        company_id=second_company,
+        company=second_company,
         name="Madrid Cerrado",
         province="28",
         status=False,

@@ -28,7 +28,7 @@ def company(db):
 def venue(company):
     """Fixture to create a venue for testing."""
     return Venue.objects.create(
-        company_id=company,
+        company=company,
         name="Test Venue",
         address="Calle Mayor 2",
         city="Madrid",

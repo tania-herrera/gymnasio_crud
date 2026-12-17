@@ -1,11 +1,16 @@
 """Tests for account registration and authentication flows."""
 
+from datetime import datetime, timedelta, timezone
+
+import jwt
 import pytest
+from django.conf import settings
 from django.contrib.auth.models import Permission, User
 from django.db import IntegrityError
 from ninja.testing import TestClient
 
 from api.api import api
+from api.auth import _create_token
 from api.models import Company, Member, Person, Venue
 
 
@@ -212,3 +217,138 @@ def test_register_duplicate_username_is_rejected(client):
     assert first.status_code == 200
     assert second.status_code == 400
     assert User.objects.filter(username="duplicate").count() == 1
+
+
+@pytest.mark.django_db
+def test_jwt_accepts_active_user(client, auth_headers):
+    response = client.get("/members/", headers=auth_headers)
+
+    assert response.status_code == 200
+
+
+@pytest.mark.django_db
+def test_jwt_rejects_user_deactivated_after_token_issuance(client):
+    account = User.objects.create_user(
+        username="active-then-disabled",
+        email="active@example.com",
+        password="strong-test-password",
+    )
+    login_resp = client.post(
+        "/auth/login",
+        json={"username": "active-then-disabled", "password": "strong-test-password"},
+    )
+    assert login_resp.status_code == 200
+    headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+
+    assert client.get("/members/", headers=headers).status_code == 200
+
+    account.is_active = False
+    account.save(update_fields=["is_active"])
+
+    assert client.get("/members/", headers=headers).status_code == 401
+
+
+@pytest.mark.django_db
+def test_jwt_rejects_inactive_superuser(client, unlinked):
+    superuser = User.objects.create_user(
+        username="inactive-superuser",
+        email="inactive-su@example.com",
+        password="strong-test-password",
+        is_active=False,
+        is_superuser=True,
+    )
+    headers = {"Authorization": f"Bearer {_create_token(superuser.pk)}"}
+
+    assert client.get("/members/", headers=headers).status_code == 401
+    assert (
+        client.post(
+            "/auth/link-person", json=registration_payload(), headers=headers
+        ).status_code
+        == 401
+    )
+
+
+@pytest.mark.django_db
+def test_jwt_rejects_deleted_user(client):
+    account = User.objects.create_user(
+        username="deleted-user",
+        email="deleted@example.com",
+        password="strong-test-password",
+    )
+    headers = {"Authorization": f"Bearer {_create_token(account.pk)}"}
+    account.delete()
+
+    assert client.get("/members/", headers=headers).status_code == 401
+
+
+@pytest.mark.django_db
+def test_jwt_rejects_invalid_and_expired_tokens(client, user):
+    malformed = {"Authorization": "Bearer not-a-jwt"}
+    wrong_secret = jwt.encode(
+        {
+            "user_id": user.pk,
+            "exp": datetime.now(timezone.utc) + timedelta(hours=1),
+        },
+        "wrong-secret-key-with-at-least-32-bytes",
+        algorithm="HS256",
+    )
+    expired = jwt.encode(
+        {
+            "user_id": user.pk,
+            "exp": datetime.now(timezone.utc) - timedelta(minutes=5),
+        },
+        settings.SECRET_KEY,
+        algorithm="HS256",
+    )
+
+    assert client.get("/members/", headers=malformed).status_code == 401
+    assert (
+        client.get(
+            "/members/", headers={"Authorization": f"Bearer {wrong_secret}"}
+        ).status_code
+        == 401
+    )
+    assert (
+        client.get(
+            "/members/", headers={"Authorization": f"Bearer {expired}"}
+        ).status_code
+        == 401
+    )
+
+
+@pytest.mark.django_db
+def test_login_rejects_inactive_user(client):
+    User.objects.create_user(
+        username="inactive-login",
+        email="inactive-login@example.com",
+        password="strong-test-password",
+        is_active=False,
+    )
+
+    response = client.post(
+        "/auth/login",
+        json={"username": "inactive-login", "password": "strong-test-password"},
+    )
+
+    assert response.status_code == 401
+    assert "access_token" not in response.json()
+
+
+def test_distinction_between_401_inactive_and_403_unauthorized(
+    client, unlinked, user, auth_headers
+):
+    active_without_perm = client.post(
+        "/auth/link-person", json=registration_payload(), headers=auth_headers
+    )
+    assert active_without_perm.status_code == 403
+
+    permission = Permission.objects.get(
+        content_type__app_label="api", codename="change_person"
+    )
+    user.user_permissions.add(permission)
+    user.is_active = False
+    user.save(update_fields=["is_active"])
+    inactive_with_perm = client.post(
+        "/auth/link-person", json=registration_payload(), headers=auth_headers
+    )
+    assert inactive_with_perm.status_code == 401

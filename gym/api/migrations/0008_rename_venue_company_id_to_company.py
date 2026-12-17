@@ -4,15 +4,14 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('api', '0007_alter_contract_verbose_names'),
+        ("api", "0007_alter_contract_verbose_names"),
     ]
 
     operations = [
         migrations.RenameField(
-            model_name='venue',
-            old_name='company_id',
-            new_name='company',
+            model_name="venue",
+            old_name="company_id",
+            new_name="company",
         ),
     ]

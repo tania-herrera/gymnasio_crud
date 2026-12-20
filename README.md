@@ -1,171 +1,169 @@
 # Gymnasio CRUD · Sistema de gestión de gimnasio
 
-API REST y base de datos relacional para gestionar las operaciones principales de un gimnasio, desarrollada por un equipo de cuatro integrantes dentro del bootcamp de Factoría F5 ([instrucciones oficiales](https://github.com/Bootcamp-P8-IA-Madrid/IA-Project-CRUD)).
+Gymnasio CRUD es una API REST para gestionar socios, cuotas, pagos y entradas en un gimnasio. Esta primera versión se entregó como [proyecto académico de Factoría F5](https://github.com/Bootcamp-P8-IA-Madrid/IA-Project-CRUD). Está destinada a la evaluación y al desarrollo local con datos ficticios. El despliegue de producción queda fuera de su alcance.
 
----
+## 1. Qué incluye la entrega
 
-## 1. Contexto y objetivo
+| Área | Operaciones disponibles |
+| --- | --- |
+| Cuentas | Registro, inicio de sesión con JWT y vinculación de cuentas a personas. |
+| Empresa y sede (US-01) | Gestión de una empresa y su sede operativa. |
+| Planes de cuotas (US-02) | Alta, consulta, filtrado por estado y actualización con restricciones para planes ya contratados. |
+| Socios (US-03 a US-06 y US-22) | Alta, consulta por ID o DNI/NIE, búsqueda paginada, modificación y baja lógica con conservación del historial. |
+| Contrataciones y pagos (US-07 a US-10 y US-21) | Contratación y pago único completo en una transacción, prevención de solapamientos, consulta de contratos y pagos, exportación CSV y cancelación con conservación del historial y los pagos. |
+| Acceso manual (US-12 y US-14) | Comprobación de elegibilidad por documento de identidad y registro de entradas permitidas o denegadas. |
 
-El proyecto digitaliza y centraliza la gestión operativa de un gimnasio reemplazando procesos manuales mediante una API REST documentada con OpenAPI/Swagger, persistencia relacional en SQL y una suite automatizada de pruebas unitarias y de integración.
+### Versión y limitaciones conocidas
 
-## 2. Alcance funcional
+- **Entrega en `main` · [`b8f1f81`](https://github.com/tania-herrera/gymnasio_crud/commit/b8f1f81e3806475bf1fd2fd68e9d3a73f1bab242).** La suite de SQLite registró 437 pruebas aprobadas y 8 advertencias.
+- **Referencia separada en `develop` · [`b8ef399`](https://github.com/tania-herrera/gymnasio_crud/commit/b8ef399b5c2995f80830e64a32d90c7a1f2dfbd7).** Incluye un ajuste de autorización de recepción para US-14 y la validación del flujo integrado. Registró 439 pruebas aprobadas y 8 advertencias. Estos cambios quedaron fuera de la entrega.
+- **Titularidad de los datos.** El criterio funcional confirmado limita a cada socio la consulta y exportación de sus propios pagos. El personal autorizado opera dentro de sus permisos. Queda pendiente su ratificación formal. La validación por titularidad en pagos y contrataciones sigue fuera de ambas referencias. Las pruebas anteriores no garantizan ese aislamiento.
 
-### 2.1. Funcionalidades implementadas en la API (`/api/`)
+### Funcionalidades fuera de la entrega
 
-- **Autenticación (`/api/auth`):** registro de cuentas, inicio de sesión con JWT (`HS256`, validando que la cuenta esté activa) y vinculación controlada de cuentas a personas.
-- **Empresa y sede (`/api/company`, `/api/venues` — US-01):** registro y gestión de la empresa y la sede operativa inicial.
-- **Planes de cuotas (`/api/instalment-plans` — US-02):** creación, consulta, listado paginado con filtro `?status`, actualización con protección comercial cuando existen contrataciones asociadas e idempotencia en creación.
-- **Socios (`/api/members` — US-03, US-04, US-05, US-06, US-22):** alta de perfil de socio, consulta de ficha (por ID y por DNI/NIE), búsqueda y listado paginado, modificación de datos y baja lógica conservando el historial.
-- **Contrataciones y pagos del socio (`/api/members/{member_id}/contracts`, `/api/members/{member_id}/payments`, `/api/members/{member_id}/payments.csv` — US-09 y US-10):** listado paginado de contrataciones, historial paginado de pagos y exportación CSV completa de pagos *(control de titularidad por objeto en revisión antes del cierre definitivo)*.
-- **Control de acceso manual (`/api/entries` — US-12 y US-14):** evaluación de elegibilidad y registro de entradas de socios identificando por NIF/NIE, conservando resultados `allowed` y `denied` con clave de idempotencia.
-- **Contrataciones, pago único y cancelación (`/api/contracts` — US-07, US-08 y US-21):** formalización atómica de una contratación junto con su pago único completo (`payment_service` / `payment_repository`), historial de estados (`CONTRACT_STATUS_HISTORY`), validación de no solapamiento, idempotencia transaccional (`Idempotency-Key` opcional) y cancelación (`POST /api/contracts/{contract_id}/cancellations`) conservando histórico y pagos.
+La entrega excluye la gestión de entrenadores, clases y reservas, la operación simultánea de varias sedes y el uso de tarjetas, pulseras o lectores físicos. Son posibles líneas de evolución sin compromiso de implementación. El [diagrama ER](https://github.com/tania-herrera/gymnasio_crud/wiki/Diagrama%E2%80%90ER) puede incluir entidades fuera del alcance operativo.
 
-> **Referencia de ramas:** la rama `main` (`b8f1f81`) contiene el corte principal verificado (`437` casos en `pytest`). La rama `develop` (`b8ef399`) añade la corrección de autorización de recepción en US-14 y su ciclo integrado real (`439` casos en `pytest`), pendiente de promoción a `main`.
+### Estructura del proyecto
 
-### 2.2. Ampliaciones futuras y fuera de alcance de esta entrega
+La API utiliza Django 6.1.3 y Django Ninja 1.8.0. En `gym/config/` se definen la configuración y las URL de Django. En `gym/api/`, `api.py` registra los routers, `schemas/` define las entradas y salidas, y `services/` y `repositories/` agrupan reglas de negocio y acceso a datos. Los modelos y las migraciones están en `models/` y `migrations/`. Las pruebas de la aplicación están en `gym/tests/`.
 
-- **Ampliaciones previstas (sujetas a prioridad y tiempo):** entrenadores, clases y reservas anticipadas (`TRAINER`, `TRAINING_SESSION`, `BOOKING`) y operación multisede simultánea.
-- **Fuera del alcance de esta entrega:** tarjetas o pulseras físicas de acceso y lectores hardware.
+## 2. Instalación y puesta en marcha
 
-### 2.3. Consideraciones sobre el modelo de datos
+La guía principal [Instalación y puesta en marcha de Gymnasio CRUD](https://github.com/tania-herrera/gymnasio_crud/wiki/Instalación-y-puesta-en-marcha-de-Gymnasio-CRUD) detalla el procedimiento común, la configuración, las comprobaciones y la solución de problemas. Sus ejemplos parten de `develop`. Para reproducir la entrega, usa el commit y las variables de la opción elegida en este README.
 
-El diagrama entidad-relación representa la estructura de datos prevista para el sistema y puede incluir entidades relacionadas con funcionalidades futuras. Por tanto, la presencia de una entidad en el modelo de datos no implica necesariamente que la funcionalidad correspondiente forme parte de esta entrega.
+Las guías de [Windows con WSL2](https://github.com/tania-herrera/gymnasio_crud/wiki/Preparación-del-entorno-de-desarrollo-en-Windows) y [macOS](https://github.com/tania-herrera/gymnasio_crud/wiki/Preparación-del-entorno-de-desarrollo-en-macOS) complementan la preparación de cada sistema.
 
-El modelo contempla la relación entre empresas y sedes, aunque la gestión operativa de varias sedes se considera una ampliación futura.
+**Elige una de las dos opciones.** Ambas ejecutan la API en el puerto 8000. Comparten la preparación del apartado 2.1 y la primera prueba del apartado 3. Cada una conserva sus propios datos.
 
-## 3. Tecnologías y versiones
+| Opción | Requisitos específicos |
+| --- | --- |
+| A · Ejecución local con SQLite | [uv](https://docs.astral.sh/uv/) para instalar Python 3.13 y las dependencias. SQLite viene con Python. |
+| B · Docker Compose con MySQL 8.4 | Docker en ejecución, el complemento Compose y el puerto 8080 libre para phpMyAdmin. La imagen incluye Python y uv. |
 
-- **Lenguaje y gestor de dependencias:** Python `>=3.13` con [`uv`](https://docs.astral.sh/uv/)
-- **Framework web y API REST:** Django `6.1.3` + Django Ninja `1.8.0` (OpenAPI / Swagger)
-- **Interfaz administrativa y estáticos:** `django-grappelli >=5.0.1` y `whitenoise >=6.12.0`
-- **Autenticación y validación:** `PyJWT >=2.15.1`, `django-localflavor 5.1`, `django-phonenumber-field[phonenumbers] 9.0.0`, `python-dotenv 1.2.4`
-- **Base de datos:** MySQL `8.4` (`pymysql 1.2.4`, entorno integrado con Docker Compose) y SQLite (respaldo local cuando `DB_HOST` no está definido)
-- **Contenedores y administración BD:** Docker, Docker Compose y phpMyAdmin
-- **Calidad y pruebas:** `pytest 9.2.0`, `pytest-django 4.14.0`, `Ruff`, `pre-commit 4.7.0` y GitHub Actions (`Django CI`, `pre-commit`)
+### 2.1. Preparación común
 
-## 4. Arquitectura resumida
-
-El código de la aplicación reside bajo `gym/` con separación modular en `gym/api/`:
-
-- `gym/config/`: configuración Django (`settings.py`, `urls.py`).
-- `gym/api/api.py`: instancia principal `NinjaAPI` con `JWTAuth` y registro de routers bajo `/api/`.
-- `gym/api/models/`: modelos ORM (`Company`, `Venue`, `InstalmentPlan`, `Person`, `Member`, `AccessControl`, `Contract`, `ContractStatus`, `ContractStatusHistory`, `ContractIdempotency`, `Payment`).
-- `gym/api/schemas/`: esquemas Pydantic de entrada y salida.
-- `gym/api/repositories/` y `gym/api/services/`: encapsulación de persistencia, bloqueos transaccionales y reglas de negocio.
-- `gym/api/exceptions.py`: excepciones de dominio centralizadas.
-- `gym/api/routers/`: definición de endpoints REST.
-- `gym/api/migrations/`: migraciones versionadas (`0001_initial` a `0008_rename_venue_company_id_to_company`).
-- `gym/api/management/commands/load_initial_groups.py`: carga inicial de los grupos de permisos (`Socios`, `Empleados`, `Administrador`).
-- `gym/tests/`: suite de pruebas unitarias, ORM e integración.
-
-## 5. Requisitos previos
-
-- **Opción recomendada (contenedores):** Docker y Docker Compose.
-- **Opción local sin contenedores:** Python `3.13+` y `uv` instalados en el sistema.
-
-## 6. Configuración de variables de entorno
-
-Copia la plantilla `.env.example` a `.env` en la raíz del repositorio y ajusta los valores (nunca subas `.env` al repositorio):
+Usa Bash o Zsh con Git y curl. Clona el proyecto en un directorio nuevo.
 
 ```bash
-cp .env.example .env
+git --version
+curl --version
+git clone https://github.com/tania-herrera/gymnasio_crud.git
+cd gymnasio_crud
+git switch --detach b8f1f81e3806475bf1fd2fd68e9d3a73f1bab242
+git rev-parse HEAD
+test -e .env || cp .env.example .env
 ```
 
-Variables principales definidas en `.env.example`:
+Comprueba que el identificador empieza por `b8f1f81`. Desde la raíz del repositorio, edita `.env` y sustituye `SECRET_KEY` por una clave aleatoria larga. Mantén este archivo fuera de Git.
 
-- `PROJECT_NAME`, `PROJECT_SUMMARY`, `PROJECT_VERSION`: metadatos de la API en OpenAPI.
-- `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS`: configuración de seguridad y hosts de Django. Puedes generar una clave con `uv run --project gym python3 -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"`. En Docker Compose, si `SECRET_KEY` contiene `$`, debe escaparse como `$$`.
-- `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`: credenciales para la creación automática del superusuario inicial en Docker (`createsuperuser --noinput`). Sustituye la contraseña de ejemplo antes de levantar el entorno.
-- `MYSQL_VERSION` (`8.4`), `DB_ENGINE`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `DB_HOST`, `DB_PORT` (`3306`): configuración de MySQL. Si `DB_HOST` permanece comentado o vacío, Django utiliza SQLite local; para Docker Compose es imprescindible descomentar `DB_HOST=db`.
-- `PHPMYADMIN_PORT` (`8080`): puerto expuesto para phpMyAdmin.
+### 2.2. Opción A · Ejecución local con Python, uv y SQLite
 
-## 7. Instalación y puesta en marcha
+Deja `DB_HOST` comentado o vacío en `.env`. Los comandos de Django también fijan `DB_HOST=` para usar SQLite aunque la terminal tenga otro valor. Las credenciales de MySQL quedan sin uso.
 
-### 7.1. Con Docker Compose (MySQL 8.4)
+```bash
+uv --version
+uv python install 3.13
+uv python find 3.13
+uv sync --project gym --locked --group dev --python 3.13
+uv run --project gym python --version
+uv run --project gym python -m django --version
+uv run --project gym pytest --version
+```
 
-1. En `.env`, define una `SECRET_KEY` segura, cambia `DJANGO_SUPERUSER_PASSWORD` y descomenta `DB_HOST=db`.
-2. Construye y levanta los servicios (`db`, `phpmyadmin`, `api`):
+Verifica Python 3.13.x, Django 6.1.3 y pytest 9.2.0. La sincronización respeta `gym/uv.lock` y `uv run` gestiona el entorno sin activar `.venv` manualmente.
+
+```bash
+DB_HOST= uv run --project gym python gym/manage.py check
+DB_HOST= uv run --project gym python gym/manage.py migrate
+DB_HOST= uv run --project gym python gym/manage.py load_initial_groups
+# Crea el administrador de forma interactiva en el primer arranque.
+DB_HOST= uv run --project gym python gym/manage.py createsuperuser
+DB_HOST= uv run --project gym python gym/manage.py runserver
+```
+
+Con el servidor en marcha, abre otra terminal en la raíz y pasa al apartado 3. En los siguientes arranques basta con repetir la orden `runserver` si la versión y la configuración siguen iguales.
+
+### 2.3. Opción B · Ejecución con Docker Compose y MySQL
+
+```bash
+docker version
+docker compose version
+```
+
+Comprueba que Docker muestra cliente y servidor. Usa un entorno aislado porque Compose publica los puertos de la API y de phpMyAdmin en las interfaces del equipo.
+
+En `.env`, descomenta `DB_HOST=db` y conserva `DB_ENGINE=django.db.backends.mysql`, `MYSQL_VERSION=8.4` y `DB_PORT=3306`. Revisa `DB_NAME`, `DB_USER`, `DJANGO_SUPERUSER_USERNAME` y `DJANGO_SUPERUSER_EMAIL`. Sustituye `DB_PASSWORD`, `DB_ROOT_PASSWORD` y `DJANGO_SUPERUSER_PASSWORD` por contraseñas distintas. Los valores hexadecimales evitan que Compose interprete el carácter `$`.
+
+```bash
+docker compose config --quiet
+```
+
+Si la validación termina sin errores, arranca los servicios.
 
 ```bash
 docker compose up -d --build
+docker compose ps -a
 ```
 
-Al arrancar, el contenedor `api` ejecuta en secuencia `check --database default`, `compilemessages`, `collectstatic --noinput`, `migrate`, `load_initial_groups`, `createsuperuser --noinput 2>/dev/null || true` y `runserver 0.0.0.0:8000`. Como el volumen `./gym:/app` está comentado en `docker-compose.yml`, los cambios de código requieren `--build`. Para detener conservando los datos: `docker compose down` (sin `-v`).
+Espera a que `db` figure como `healthy` y que `api` y `phpmyadmin` estén en ejecución. Puedes consultar el arranque con `docker compose logs --tail=50 api`.
 
-### 7.2. Ejecución local con `uv` (SQLite cuando `DB_HOST` no está definido)
+La imagen sincroniza las dependencias con el grupo `mysql`. Al arrancar, `api` ejecuta las migraciones, carga los grupos e intenta crear el superusuario de Django. Si falta, revisa las variables y ejecuta `docker compose exec api uv run --no-sync python manage.py createsuperuser`.
 
 ```bash
-# Instalar dependencias (incluye grupos dev y mysql)
-uv sync --project gym --group dev --group mysql
-
-# Verificar configuración, migrar y cargar grupos iniciales
-uv run --project gym python gym/manage.py check
-uv run --project gym python gym/manage.py migrate
-uv run --project gym python gym/manage.py load_initial_groups
-
-# (Opcional) Crear superusuario para Django Admin
-uv run --project gym python gym/manage.py createsuperuser
-
-# Arrancar el servidor de desarrollo
-uv run --project gym python gym/manage.py runserver
+docker compose exec api uv run --no-sync python manage.py migrate --check
+docker compose exec api uv run --no-sync python manage.py shell -c \
+  "from django.db import connection; c=connection.cursor(); c.execute('SELECT DATABASE(), VERSION()'); print(connection.vendor, c.fetchone()); c.close()"
 ```
 
-> Para detalles adicionales y particularidades de Windows/macOS, consulta [Instalación y puesta en marcha](https://github.com/tania-herrera/gymnasio_crud/wiki/Instalaci%C3%B3n-y-puesta-en-marcha-de-Gymnasio-CRUD) y [Vamos a encender y probar la API](https://github.com/tania-herrera/gymnasio_crud/wiki/Vamos-encender-y-probar-Api).
+Comprueba que no quedan migraciones pendientes y que la consulta devuelve `mysql`, el nombre de `DB_NAME` y una versión 8.4.x.
 
-## 8. Acceso a la API y herramientas locales
+## 3. Datos iniciales y primera prueba
 
-Con el servidor en ejecución (puerto `8000` por defecto):
-
-- **Documentación interactiva OpenAPI (Swagger):** `http://127.0.0.1:8000/api/docs`
-- **Esquema OpenAPI (JSON):** `http://127.0.0.1:8000/api/openapi.json`
-- **Panel de administración Django:** `http://127.0.0.1:8000/admin/`
-- **phpMyAdmin (con Docker Compose):** `http://127.0.0.1:8080`
-
-## 9. Ejecución de pruebas y comprobaciones de calidad
-
-Desde la **raíz del repositorio (`gymnasio_crud/`)**:
+En ambas opciones, las migraciones crean las tablas y los permisos. `load_initial_groups` configura los grupos `Socios`, `Empleados` y `Administrador`. **Una instalación nueva empieza sin datos de negocio.**
 
 ```bash
-# Suite completa de la aplicación con SQLite local (437 casos en main / 439 en develop)
-SECRET_KEY=dev-test-only DEBUG=True DB_HOST= uv run --project gym pytest gym/tests -q
+curl -fsS -o /dev/null -w 'OpenAPI HTTP %{http_code}\n' http://127.0.0.1:8000/api/openapi.json
+```
 
-# Suite del selector automático de pruebas (unittest, independiente de pytest)
+Espera HTTP 200. [OpenAPI](http://127.0.0.1:8000/api/openapi.json) describe la API y [Django Admin](http://127.0.0.1:8000/admin/) usa el superusuario de Django. Solo la opción B incluye [phpMyAdmin](http://127.0.0.1:8080/), que usa las credenciales de MySQL.
+
+1. Abre [Swagger](http://127.0.0.1:8000/api/docs), selecciona `POST /api/auth/login` y pulsa **Try it out**. Introduce el usuario y la contraseña de Django y pulsa **Execute**.
+2. Copia únicamente el valor de `access_token` en **Authorize**. Swagger añade el prefijo Bearer.
+3. Ejecuta `GET /api/company/`. En una instalación limpia, HTTP 200 con `[]` confirma la consulta autenticada.
+4. Para ensayar una contratación, crea con datos ficticios una empresa (`POST /api/company/`), una sede (`POST /api/venues/`), un plan (`POST /api/instalment-plans/`) y un socio (`POST /api/members/`), en ese orden. Usa los identificadores devueltos en cada paso. Formaliza con `POST /api/contracts` y consulta `GET /api/members/{member_id}/payments`.
+
+[Vamos a encender y probar la API](https://github.com/tania-herrera/gymnasio_crud/wiki/Vamos-encender-y-probar-Api) ofrece ejemplos por operación. Sigue el esquema de Swagger de esta versión para los campos y las barras finales. [Demo de contrataciones y pagos](https://github.com/tania-herrera/gymnasio_crud/wiki/Demo‐Contrataciones‐Pagos) describe los escenarios de ensayo. Su precarga requiere adaptar la asociación entre empresa y sede. El repositorio no incluye una carga de datos de demostración lista para ejecutar ni un volcado de la sesión original.
+
+### Detener la aplicación y conservar los datos
+
+- **Opción A.** Pulsa Ctrl+C en la terminal de `runserver`. SQLite conserva la base en `data/db.sqlite3`.
+- **Opción B.** Ejecuta `docker compose down` desde la raíz. El volumen `db_data` se conserva. Evita `-v`, que elimina los volúmenes del proyecto.
+
+## 4. Pruebas y evidencias
+
+En SQLite se comprobaron las migraciones, los grupos, el arranque, Swagger, OpenAPI, Django Admin y la consulta autenticada. Para MySQL 8.4.13, el [PR #66](https://github.com/tania-herrera/gymnasio_crud/pull/66) comunicó 437 pruebas aprobadas, 8 advertencias y una comprobación de concurrencia en una base aislada. Queda por verificar el recorrido completo con Swagger y la descarga de CSV en Docker sobre el commit entregado.
+
+Con las dependencias locales del apartado 2.2 y el servidor detenido, ejecuta desde la raíz la suite de SQLite y las comprobaciones auxiliares.
+
+```bash
+DB_HOST= uv run --project gym pytest gym/tests -q
 uv run --project gym python -m unittest discover -s scripts/tests
-uv run --project gym python scripts/check_pytest_selection.py --run
-
-# Hooks de calidad (ruff, django-check, pytest-fast) y migraciones pendientes
-uv run --project gym pre-commit run --all-files
-uv run --project gym python gym/manage.py makemigrations --check --dry-run
+DB_HOST= uv run --project gym python gym/manage.py makemigrations --check --dry-run
 ```
 
-> **MySQL 8.4:** la ejecución con SQLite no sustituye la validación sobre MySQL 8.4. Como la imagen Docker `api` se construye con `--no-dev` (`Dockerfile`), para lanzar `pytest` contra MySQL utiliza el entorno local con `--group dev --group mysql` y las variables `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` apuntando a una base de datos de pruebas aislada:
-> ```bash
-> uv run --project gym --group dev --group mysql pytest gym/tests -q
-> ```
+La imagen de la API se construye sin las dependencias de desarrollo. Las pruebas de MySQL requieren una base aislada y el grupo `mysql` además de `dev`. Consulta [Pruebas y validación técnica](https://github.com/tania-herrera/gymnasio_crud/wiki/Pruebas-y-validación-técnica) para los entornos, resultados y límites de la cobertura.
 
-## 10. Documentación del proyecto (Wiki)
-
-La documentación funcional, técnica, de contratos, pruebas y decisiones se centraliza en la **Wiki del repositorio**:
-
-- [Inicio de la Wiki (`Home`)](https://github.com/tania-herrera/gymnasio_crud/wiki)
-- [Propuesta funcional](https://github.com/tania-herrera/gymnasio_crud/wiki/Propuesta-funcional)
-- [Contexto de negocio y reglas funcionales](https://github.com/tania-herrera/gymnasio_crud/wiki/Contexto-de-negocio-y-reglas-funcionales)
-- [Historias de usuario](https://github.com/tania-herrera/gymnasio_crud/wiki/Historias-de-usuario)
-- [Diagrama ER](https://github.com/tania-herrera/gymnasio_crud/wiki/Diagrama%E2%80%90ER)
-- [Contratos de datos y API](https://github.com/tania-herrera/gymnasio_crud/wiki/Contratos-de-datos-y-API)
-- [Registro de decisiones del proyecto](https://github.com/tania-herrera/gymnasio_crud/wiki/Registro-de-decisiones-del-proyecto)
-- [Instalación y puesta en marcha](https://github.com/tania-herrera/gymnasio_crud/wiki/Instalaci%C3%B3n-y-puesta-en-marcha-de-Gymnasio-CRUD)
-- [Vamos a encender y probar la API](https://github.com/tania-herrera/gymnasio_crud/wiki/Vamos-encender-y-probar-Api)
-- [Pruebas y validación técnica](https://github.com/tania-herrera/gymnasio_crud/wiki/Pruebas-y-validaci%C3%B3n-t%C3%A9cnica)
 - [Descargar la matriz de trazabilidad y el inventario de pruebas v1.0 (ZIP)](https://github.com/tania-herrera/gymnasio_crud/releases/download/docs-pruebas-v1.0/pruebas-y-evidencias-gymnasio-crud-v1.0.zip)
 
-## 11. Desarrollo y colaboración
+## 5. Organización y documentación
 
-El trabajo se organiza mediante Scrum, con historias de usuario, seguimiento del avance y revisión de cambios mediante ramas y Pull Requests hacia `develop` y `main`.
+El equipo organizó el proyecto con Scrum, dividió el alcance en historias de usuario y revisó los cambios mediante ramas y pull requests hacia `develop` y `main`.
 
-## 12. Equipo y créditos
+- [Tablero Kanban con historias de usuario](https://github.com/users/tania-herrera/projects/2/views/1)
+- [Inicio de la Wiki](https://github.com/tania-herrera/gymnasio_crud/wiki) · [Propuesta funcional](https://github.com/tania-herrera/gymnasio_crud/wiki/Propuesta-funcional) · [Contexto y reglas de negocio](https://github.com/tania-herrera/gymnasio_crud/wiki/Contexto-de-negocio-y-reglas-funcionales)
+- [Historias de usuario](https://github.com/tania-herrera/gymnasio_crud/wiki/Historias-de-usuario) · [Contratos de datos y API](https://github.com/tania-herrera/gymnasio_crud/wiki/Contratos-de-datos-y-API) · [Registro de decisiones](https://github.com/tania-herrera/gymnasio_crud/wiki/Registro-de-decisiones-del-proyecto)
 
-Proyecto desarrollado en equipo para el bootcamp de **Factoría F5**:
+## 6. Equipo y créditos
 
 - **Daniel Zamorano** (`danigue10`)
 - **Karen** (`Karenbats`)

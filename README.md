@@ -17,7 +17,7 @@ Gymnasio CRUD es una API REST para gestionar socios, cuotas, pagos y entradas en
 
 - **Entrega en `main` · [`b8f1f81`](https://github.com/tania-herrera/gymnasio_crud/commit/b8f1f81e3806475bf1fd2fd68e9d3a73f1bab242).** La suite de SQLite registró 437 pruebas aprobadas y 8 advertencias.
 - **Referencia separada en `develop` · [`b8ef399`](https://github.com/tania-herrera/gymnasio_crud/commit/b8ef399b5c2995f80830e64a32d90c7a1f2dfbd7).** Incluye un ajuste de autorización de recepción para US-14 y la validación del flujo integrado. Registró 439 pruebas aprobadas y 8 advertencias. Estos cambios quedaron fuera de la entrega.
-- **Titularidad de los datos.** El criterio funcional confirmado limita a cada socio la consulta y exportación de sus propios pagos. El personal autorizado opera dentro de sus permisos. Queda pendiente su ratificación formal. La validación por titularidad en pagos y contrataciones sigue fuera de ambas referencias. Las pruebas anteriores no garantizan ese aislamiento.
+- **Titularidad de los datos.** Usa únicamente datos ficticios. El control de acceso no garantiza que cada socio solo pueda consultar sus propias contrataciones y pagos o exportar sus propios pagos.
 
 ### Funcionalidades fuera de la entrega
 

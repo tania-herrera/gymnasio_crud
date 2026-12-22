@@ -29,18 +29,9 @@ La API utiliza Django 6.1.3 y Django Ninja 1.8.0. En `gym/config/` se definen la
 
 ## 2. Instalación y puesta en marcha
 
-La guía principal [Instalación y puesta en marcha de Gymnasio CRUD](https://github.com/tania-herrera/gymnasio_crud/wiki/Instalación-y-puesta-en-marcha-de-Gymnasio-CRUD) detalla el procedimiento común, la configuración, las comprobaciones y la solución de problemas. Sus ejemplos parten de `develop`. Para reproducir la entrega, usa el commit y las variables de la opción elegida en este README.
-
-Las guías de [Windows con WSL2](https://github.com/tania-herrera/gymnasio_crud/wiki/Preparación-del-entorno-de-desarrollo-en-Windows) y [macOS](https://github.com/tania-herrera/gymnasio_crud/wiki/Preparación-del-entorno-de-desarrollo-en-macOS) complementan la preparación de cada sistema.
-
-**Elige una de las dos opciones.** Ambas ejecutan la API en el puerto 8000. Comparten la preparación del apartado 2.1 y la primera prueba del apartado 3. Cada una conserva sus propios datos.
-
-| Opción | Requisitos específicos |
-| --- | --- |
-| A · Ejecución local con SQLite | [uv](https://docs.astral.sh/uv/) para instalar Python 3.13 y las dependencias. SQLite viene con Python. |
-| B · Docker Compose con MySQL 8.4 | Docker en ejecución, el complemento Compose y el puerto 8080 libre para phpMyAdmin. La imagen incluye Python y uv. |
-
 ### 2.1. Preparación común
+
+Si ya tienes el entorno preparado, puedes omitir las guías de [Windows con WSL2](https://github.com/tania-herrera/gymnasio_crud/wiki/Preparación-del-entorno-de-desarrollo-en-Windows) y [macOS](https://github.com/tania-herrera/gymnasio_crud/wiki/Preparación-del-entorno-de-desarrollo-en-macOS).
 
 Usa Bash o Zsh con Git y curl. Clona el proyecto en un directorio nuevo.
 
@@ -55,6 +46,13 @@ test -e .env || cp .env.example .env
 ```
 
 Comprueba que el identificador empieza por `b8f1f81`. Desde la raíz del repositorio, edita `.env` y sustituye `SECRET_KEY` por una clave aleatoria larga. Mantén este archivo fuera de Git.
+
+**Elige una sola modalidad de ejecución.** Ambas opciones usan el puerto 8000 y cada una conserva sus propios datos. Tras el arranque, continúa con la primera prueba del apartado 3.
+
+| Opción | Requisitos específicos |
+| --- | --- |
+| A · Ejecución local con SQLite | [uv](https://docs.astral.sh/uv/) para instalar Python 3.13 y las dependencias. SQLite viene con Python. |
+| B · Docker Compose con MySQL 8.4 | Docker en ejecución, el complemento Compose y el puerto 8080 libre para phpMyAdmin. La imagen incluye Python y uv. |
 
 ### 2.2. Opción A · Ejecución local con Python, uv y SQLite
 
@@ -117,6 +115,10 @@ docker compose exec api uv run --no-sync python manage.py shell -c \
 
 Comprueba que no quedan migraciones pendientes y que la consulta devuelve `mysql`, el nombre de `DB_NAME` y una versión 8.4.x.
 
+### 2.4. Guía complementaria
+
+Consulta [Instalación y puesta en marcha de Gymnasio CRUD](https://github.com/tania-herrera/gymnasio_crud/wiki/Instalación-y-puesta-en-marcha-de-Gymnasio-CRUD) si necesitas más detalles sobre la configuración, las comprobaciones o la solución de problemas. Si ya completaste una de las dos opciones, no necesitas repetir la instalación. Los ejemplos de la guía parten de `develop`. Para reproducir la entrega, usa el commit y las variables de este README.
+
 ## 3. Datos iniciales y primera prueba
 
 En ambas opciones, las migraciones crean las tablas y los permisos. `load_initial_groups` configura los grupos `Socios`, `Empleados` y `Administrador`. **Una instalación nueva empieza sin datos de negocio.**
@@ -159,7 +161,6 @@ La imagen de la API se construye sin las dependencias de desarrollo. Las pruebas
 
 El equipo organizó el proyecto con Scrum, dividió el alcance en historias de usuario y revisó los cambios mediante ramas y pull requests hacia `develop` y `main`.
 
-- [Tablero Kanban con historias de usuario](https://github.com/users/tania-herrera/projects/2/views/1)
 - [Inicio de la Wiki](https://github.com/tania-herrera/gymnasio_crud/wiki) · [Propuesta funcional](https://github.com/tania-herrera/gymnasio_crud/wiki/Propuesta-funcional) · [Contexto y reglas de negocio](https://github.com/tania-herrera/gymnasio_crud/wiki/Contexto-de-negocio-y-reglas-funcionales)
 - [Historias de usuario](https://github.com/tania-herrera/gymnasio_crud/wiki/Historias-de-usuario) · [Contratos de datos y API](https://github.com/tania-herrera/gymnasio_crud/wiki/Contratos-de-datos-y-API) · [Registro de decisiones](https://github.com/tania-herrera/gymnasio_crud/wiki/Registro-de-decisiones-del-proyecto)
 
